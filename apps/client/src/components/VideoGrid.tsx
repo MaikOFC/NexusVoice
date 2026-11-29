@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { VoicePresenceUser } from '@nexusvoice/shared';
 import { attachCameraTrack, attachScreenTrack, setParticipantVolume } from '../services/voice';
 import { useAppStore, type VoiceParticipantInfo } from '../store/useAppStore';
@@ -13,7 +13,10 @@ interface ScreenStageProps {
 }
 
 function ScreenStage({ sharer, allSharers, onSelectSharer }: ScreenStageProps) {
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const screenVideoRef = useRef<HTMLVideoElement | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [fullscreenError, setFullscreenError] = useState<string | null>(null);
 
   useEffect(() => {
     const el = screenVideoRef.current;
@@ -21,8 +24,39 @@ function ScreenStage({ sharer, allSharers, onSelectSharer }: ScreenStageProps) {
     return attachScreenTrack(sharer.userId, el);
   }, [sharer.userId, sharer.isScreenSharing]);
 
+  useEffect(() => {
+    const updateFullscreen = () => {
+      setIsFullscreen(document.fullscreenElement === stageRef.current);
+    };
+    document.addEventListener('fullscreenchange', updateFullscreen);
+    return () => document.removeEventListener('fullscreenchange', updateFullscreen);
+  }, []);
+
+  async function toggleFullscreen() {
+    const stage = stageRef.current;
+    if (!stage) return;
+
+    try {
+      if (document.fullscreenElement === stage) {
+        await document.exitFullscreen();
+      } else {
+        await stage.requestFullscreen();
+      }
+      setFullscreenError(null);
+    } catch {
+      setFullscreenError('Não foi possível alternar para tela cheia.');
+    }
+  }
+
   return (
-    <div className="overflow-hidden rounded-xl border border-emerald-500/40 bg-[#1e1f22] shadow-xl">
+    <div
+      ref={stageRef}
+      className={
+        isFullscreen
+          ? 'flex h-screen w-screen flex-col overflow-hidden bg-[#1e1f22]'
+          : 'overflow-hidden rounded-xl border border-emerald-500/40 bg-[#1e1f22] shadow-xl'
+      }
+    >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 bg-[#232428] px-3 py-2 text-xs">
         <div className="flex items-center gap-2">
           <span className="h-2 w-2 rounded-full bg-emerald-400" />
@@ -50,15 +84,36 @@ function ScreenStage({ sharer, allSharers, onSelectSharer }: ScreenStageProps) {
             ))}
           </div>
         )}
+        <div className="flex items-center gap-2">
+          {fullscreenError && <span className="text-red-300">{fullscreenError}</span>}
+          <button
+            type="button"
+            onClick={() => void toggleFullscreen()}
+            aria-pressed={isFullscreen}
+            className="cursor-pointer rounded bg-zinc-700 px-2 py-1 font-medium text-white transition hover:bg-zinc-600"
+          >
+            {isFullscreen ? 'Sair da tela cheia' : 'Tela cheia'}
+          </button>
+        </div>
       </div>
 
-      <div className="flex max-h-[56vh] items-center justify-center bg-black">
+      <div
+        className={
+          isFullscreen
+            ? 'flex min-h-0 flex-1 items-center justify-center bg-black'
+            : 'flex max-h-[56vh] items-center justify-center bg-black'
+        }
+      >
         <video
           ref={screenVideoRef}
           autoPlay
           playsInline
           muted
-          className="max-h-[56vh] w-full object-contain"
+          className={
+            isFullscreen
+              ? 'h-full max-h-full min-h-0 w-full object-contain'
+              : 'max-h-[56vh] w-full object-contain'
+          }
         />
       </div>
     </div>
