@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import type { ChannelType } from '@nexusvoice/shared';
-import { openExternal } from '../lib/desktop';
 import { useAppStore } from '../store/useAppStore';
 import { ChannelModal } from './ChannelModal';
 import { ChatPanel } from './ChatPanel';
@@ -14,8 +13,8 @@ import { SettingsModal } from './settings/SettingsModal';
 
 function TopBanners() {
   const connectionStatus = useAppStore((s) => s.connectionStatus);
-  const updateInfo = useAppStore((s) => s.updateInfo);
-  const setUpdateInfo = useAppStore((s) => s.setUpdateInfo);
+  const updateStatus = useAppStore((s) => s.updateStatus);
+  const setUpdateStatus = useAppStore((s) => s.setUpdateStatus);
 
   return (
     <>
@@ -24,24 +23,31 @@ function TopBanners() {
           Conexão com o servidor perdida. Tentando reconectar...
         </div>
       )}
-      {updateInfo && (
-        <div className="flex items-center justify-center gap-3 bg-emerald-700 px-4 py-1 text-xs text-white">
-          <span>A versão {updateInfo.version} do NexusVoice está disponível.</span>
-          <button
-            type="button"
-            onClick={() => void openExternal(updateInfo.url)}
-            className="cursor-pointer rounded bg-white/20 px-2 py-0.5 font-semibold hover:bg-white/30"
-          >
-            Baixar
-          </button>
-          <button
-            type="button"
-            onClick={() => setUpdateInfo(null)}
-            className="cursor-pointer px-1 text-white/80 hover:text-white"
-            title="Fechar"
-          >
-            ✕
-          </button>
+      {updateStatus && (
+        <div
+          role={updateStatus.phase === 'error' ? 'alert' : 'status'}
+          aria-live={updateStatus.phase === 'error' ? 'assertive' : 'polite'}
+          className={`flex items-center justify-center gap-3 px-4 py-1 text-xs text-white ${
+            updateStatus.phase === 'error' ? 'bg-red-700' : 'bg-emerald-700'
+          }`}
+        >
+          <span>
+            {updateStatus.phase === 'downloading'
+              ? `Baixando atualização ${updateStatus.version}...`
+              : updateStatus.phase === 'installing'
+                ? `Instalando atualização ${updateStatus.version}...`
+                : updateStatus.message}
+          </span>
+          {updateStatus.phase === 'error' && (
+            <button
+              type="button"
+              onClick={() => setUpdateStatus(null)}
+              className="cursor-pointer px-1 text-white/80 hover:text-white"
+              title="Fechar"
+            >
+              ✕
+            </button>
+          )}
         </div>
       )}
     </>

@@ -202,8 +202,10 @@ Cada amigo:
 
 1. Baixa o instalador mais novo em
    [Releases](https://github.com/MaikOFC/NexusVoice/releases/latest), o
-   arquivo que termina em `x64-setup.exe`. Quem já tem o app recebe o aviso
-   de versão nova e pode baixar por ele.
+   arquivo que termina em `x64-setup.exe`. As versões com o atualizador
+   automático verificam novas versões ao abrir e instalam atualizações
+   assinadas. A primeira versão com esse recurso ainda precisa ser instalada
+   manualmente por quem já usa uma versão anterior.
 2. Instala. Se o Windows mostrar "O Windows protegeu o computador", clique em
    **Mais informações** e depois em **Executar assim mesmo**. O aviso aparece
    porque o instalador não tem assinatura paga.
@@ -239,6 +241,22 @@ sudo bash /opt/nexusvoice/scripts/servidor/atualizar.sh
 
 Ele baixa o código novo e roda o instalador de novo, mantendo banco, arquivos
 e chaves. O servidor fica fora do ar por um ou dois minutos.
+
+### Atualizar o app de desktop
+
+O app verifica atualizações ao abrir e periodicamente. Quando encontra uma
+release assinada, baixa e instala automaticamente; no Windows, o app fecha e
+reinicia durante a instalação. Essa opção pode ser desligada em
+**Configurações > Atualizações**.
+
+Para preparar uma release assinada, envie o código e a tag da versão ao GitHub
+e rode `powershell -ExecutionPolicy Bypass -File scripts\publicar-app.ps1` no
+seu PC. O script assina o instalador localmente e gera `latest.json`; depois,
+crie a Release correspondente no GitHub e envie os três arquivos indicados
+pelo script. A chave privada fica em `%USERPROFILE%\.tauri` e não deve ser
+enviada ao GitHub, incluída no repositório ou compartilhada. A primeira versão
+que inclui o atualizador ainda precisa ser instalada manualmente por quem usa
+uma versão anterior.
 
 ## Cópia dos dados
 

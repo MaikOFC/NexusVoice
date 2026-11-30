@@ -147,10 +147,10 @@ export interface ProfileCardTarget {
   y: number;
 }
 
-export interface UpdateInfo {
-  version: string;
-  url: string;
-}
+export type UpdateStatus =
+  | { phase: 'downloading'; version: string }
+  | { phase: 'installing'; version: string }
+  | { phase: 'error'; message: string };
 
 interface AppState {
   me: PublicUser | null;
@@ -191,7 +191,7 @@ interface AppState {
   voicePresenceByServer: Record<string, VoicePresenceUser[]>;
 
   gameActivity: string | null;
-  updateInfo: UpdateInfo | null;
+  updateStatus: UpdateStatus | null;
   profileCard: ProfileCardTarget | null;
   settingsOpen: boolean;
 
@@ -252,7 +252,7 @@ interface AppState {
   resetVoiceState: (errorMessage?: string | null) => void;
 
   setGameActivity: (activity: string | null) => void;
-  setUpdateInfo: (info: UpdateInfo | null) => void;
+  setUpdateStatus: (status: UpdateStatus | null) => void;
   openProfileCard: (target: ProfileCardTarget | null) => void;
   setSettingsOpen: (open: boolean) => void;
   setError: (message: string | null) => void;
@@ -310,7 +310,7 @@ export const useAppStore = create<AppState>((set) => ({
   voicePresenceByServer: {},
 
   gameActivity: null,
-  updateInfo: null,
+  updateStatus: null,
   profileCard: null,
   settingsOpen: false,
 
@@ -578,7 +578,7 @@ export const useAppStore = create<AppState>((set) => ({
   resetVoiceState: (errorMessage = null) => set({ ...emptyVoiceState, voiceError: errorMessage }),
 
   setGameActivity: (gameActivity) => set({ gameActivity }),
-  setUpdateInfo: (updateInfo) => set({ updateInfo }),
+  setUpdateStatus: (updateStatus) => set({ updateStatus }),
   openProfileCard: (profileCard) => set({ profileCard }),
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
   setError: (errorMessage) => set({ errorMessage }),

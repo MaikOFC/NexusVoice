@@ -222,7 +222,7 @@ function CustomGamesEditor() {
 export function AppSettings() {
   const settings = useSettings();
   const gameActivity = useAppStore((s) => s.gameActivity);
-  const updateInfo = useAppStore((s) => s.updateInfo);
+  const updateStatus = useAppStore((s) => s.updateStatus);
   const [autostart, setAutostartState] = useState(false);
   const [version, setVersion] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
@@ -246,11 +246,17 @@ export function AppSettings() {
 
   async function handleCheck(): Promise<void> {
     setChecking(true);
-    const info = await checkForUpdates(true);
-    setChecking(false);
+    setCheckResult(null);
+    const versionFound = await checkForUpdates();
+    const status = useAppStore.getState().updateStatus;
     setCheckResult(
-      info ? `Versão ${info.version} disponível!` : 'Você já está na versão mais nova.',
+      status?.phase === 'error'
+        ? status.message
+        : versionFound
+          ? `Atualização ${versionFound} instalada.`
+          : 'Você já está na versão mais nova.',
     );
+    setChecking(false);
   }
 
   return (
@@ -292,7 +298,8 @@ export function AppSettings() {
 
       <Section title="Atualizações">
         <Toggle
-          label="Procurar versões novas ao abrir"
+          label="Instalar atualizações automaticamente"
+          description="O app verifica ao abrir e periodicamente. Ao encontrar uma versão, baixa e instala; no Windows, ele será reiniciado."
           checked={settings.checkUpdates}
           onChange={(v) => settings.update({ checkUpdates: v })}
         />
@@ -304,10 +311,16 @@ export function AppSettings() {
             onClick={() => void handleCheck()}
             className={secondaryButtonClass}
           >
-            {checking ? 'Procurando...' : 'Procurar agora'}
+            {checking ? 'Verificando...' : 'Verificar e instalar'}
           </button>
           {checkResult && <span>{checkResult}</span>}
-          {updateInfo && !checkResult && <span>Versão {updateInfo.version} disponível.</span>}
+          {updateStatus?.phase === 'downloading' && (
+            <span>Baixando a versão {updateStatus.version}...</span>
+          )}
+          {updateStatus?.phase === 'installing' && (
+            <span>Instalando a versão {updateStatus.version}...</span>
+          )}
+          {updateStatus?.phase === 'error' && <span>{updateStatus.message}</span>}
         </div>
       </Section>
     </div>

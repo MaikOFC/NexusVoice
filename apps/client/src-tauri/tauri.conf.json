@@ -28,6 +28,7 @@
   },
   "bundle": {
     "active": true,
+    "createUpdaterArtifacts": true,
     "targets": "nsis",
     "useLocalToolsDir": true,
     "icon": [
@@ -45,6 +46,15 @@
     },
     "android": {
       "debugApplicationIdSuffix": ".debug"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDZEMEJFNEYzMTk1QTBGMDcKUldRSEQxb1o4K1FMYlJXYncrR1c5R1czZXFaVUdyWS9kSnN2cVRQRjE5NEhZM0pvdnhuRWVyZEkK",
+      "endpoints": ["https://github.com/MaikOFC/NexusVoice/releases/latest/download/latest.json"],
+      "windows": {
+        "installMode": "passive"
+      }
     }
   }
 }

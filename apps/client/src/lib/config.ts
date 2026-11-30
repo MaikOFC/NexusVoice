@@ -25,9 +25,6 @@ function defaultServerUrl(): string {
 
 export const DEFAULT_SERVER_URL = defaultServerUrl();
 
-/** Repositório usado para procurar versões novas do app de desktop. */
-export const UPDATE_REPO = 'MaikOFC/NexusVoice';
-
 /**
  * IP, localhost ou nome da rede de casa (sem ponto ou terminando em .local):
  * servidor no PC de alguém, sem HTTPS, na porta 3001.
