@@ -140,10 +140,13 @@ export function Avatar({
   );
 }
 
+/** Proporção do banner (5:2). 960 x 384 aparece inteiro, sem corte. */
+const BANNER_ASPECT_RATIO = '5 / 2';
+
 export function ProfileBanner({
   url,
   name,
-  height = 96,
+  height,
   animate = true,
 }: {
   url: string | null | undefined;
@@ -152,19 +155,22 @@ export function ProfileBanner({
   animate?: boolean;
 }) {
   const fullUrl = mediaUrl(url);
+  // Sem altura fixa, o banner usa a mesma proporção em todo lugar (cartão de
+  // perfil e prévia em "Minha conta"): quem escolhe vê o mesmo corte que os outros.
+  const size = height ? { height } : { aspectRatio: BANNER_ASPECT_RATIO };
   if (!fullUrl) {
     return (
       <div
         className="w-full"
         style={{
-          height,
+          ...size,
           background: `linear-gradient(135deg, hsl(${hashHue(name)} 55% 36%), var(--color-ink-900))`,
         }}
       />
     );
   }
   return (
-    <div className="w-full overflow-hidden bg-ink-900" style={{ height }}>
+    <div className="w-full overflow-hidden bg-ink-900" style={size}>
       <StillOrAnimatedImage
         src={fullUrl}
         animate={animate}

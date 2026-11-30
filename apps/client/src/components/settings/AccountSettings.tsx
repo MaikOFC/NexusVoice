@@ -99,10 +99,11 @@ export function AccountSettings() {
 
       <Section
         title="Perfil"
-        hint="Avatar e banner aceitam PNG, JPG, GIF e WEBP, inclusive animados. Na lista e no chat eles animam ao passar o mouse."
+        hint="Avatar e banner aceitam PNG, JPG, GIF e WEBP, inclusive animados. Na lista e no chat eles animam ao passar o mouse. O banner aparece na proporção 5:2 (960 x 384, por exemplo); o que passar disso é cortado nas bordas, como na prévia abaixo."
       >
-        <div className="overflow-hidden rounded-xl border border-line bg-ink-900">
-          <ProfileBanner url={me.bannerUrl} name={me.displayName} height={110} />
+        {/* Prévia do cartão de perfil, com o mesmo corte de banner que os outros veem. */}
+        <div className="max-w-md overflow-hidden rounded-xl border border-line bg-ink-900">
+          <ProfileBanner url={me.bannerUrl} name={me.displayName} />
           <div className="flex items-end gap-3 px-4 pb-4">
             <div className="-mt-9 rounded-full border-[5px] border-ink-900 bg-ink-900">
               <Avatar url={me.avatarUrl} name={me.displayName} size={80} animate />

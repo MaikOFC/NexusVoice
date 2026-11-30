@@ -58,7 +58,8 @@ export function ProfileCard() {
   const activity = isMe ? myActivity : (member.activity ?? null);
   const isOwner = Boolean(server && server.ownerId === member.id);
   const left = Math.max(8, Math.min(target.x, window.innerWidth - CARD_WIDTH - 8));
-  const top = Math.max(8, Math.min(target.y, window.innerHeight - 380));
+  // 400: altura aproximada do cartão com banner (5:2 em 300 px = 120 px), bio e rodapé.
+  const top = Math.max(8, Math.min(target.y, window.innerHeight - 400));
 
   return (
     <div
@@ -66,7 +67,7 @@ export function ProfileCard() {
       className="fixed z-[60] overflow-hidden rounded-2xl border border-line-strong bg-ink-850 shadow-pop"
       style={{ left, top, width: CARD_WIDTH }}
     >
-      <ProfileBanner url={member.bannerUrl} name={member.displayName} height={100} />
+      <ProfileBanner url={member.bannerUrl} name={member.displayName} />
       <div className="px-4 pb-4">
         <div className="-mt-10 mb-2">
           <div className="inline-block rounded-full border-4 border-ink-850 bg-ink-850">
