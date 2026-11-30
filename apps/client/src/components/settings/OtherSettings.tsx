@@ -247,14 +247,16 @@ export function AppSettings() {
   async function handleCheck(): Promise<void> {
     setChecking(true);
     setCheckResult(null);
-    const versionFound = await checkForUpdates();
+    const versionFound = await checkForUpdates({ manual: true });
     const status = useAppStore.getState().updateStatus;
     setCheckResult(
       status?.phase === 'error'
         ? status.message
-        : versionFound
-          ? `Atualização ${versionFound} instalada.`
-          : 'Você já está na versão mais nova.',
+        : status?.phase === 'waiting'
+          ? `A versão ${status.version} será instalada quando você sair da chamada.`
+          : versionFound
+            ? `Atualização ${versionFound} instalada.`
+            : 'Você já está na versão mais nova.',
     );
     setChecking(false);
   }
@@ -299,7 +301,7 @@ export function AppSettings() {
       <Section title="Atualizações">
         <Toggle
           label="Instalar atualizações automaticamente"
-          description="O app verifica ao abrir e periodicamente. Ao encontrar uma versão, baixa e instala; no Windows, ele será reiniciado."
+          description="O app verifica ao abrir e periodicamente. Ao encontrar uma versão, baixa e instala; no Windows, ele será reiniciado. Durante uma chamada, a instalação espera você sair."
           checked={settings.checkUpdates}
           onChange={(v) => settings.update({ checkUpdates: v })}
         />
@@ -314,6 +316,9 @@ export function AppSettings() {
             {checking ? 'Verificando...' : 'Verificar e instalar'}
           </button>
           {checkResult && <span>{checkResult}</span>}
+          {updateStatus?.phase === 'waiting' && !checkResult && (
+            <span>A versão {updateStatus.version} será instalada quando você sair da chamada.</span>
+          )}
           {updateStatus?.phase === 'downloading' && (
             <span>Baixando a versão {updateStatus.version}...</span>
           )}

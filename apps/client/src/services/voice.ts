@@ -27,9 +27,13 @@ import { getSettings } from '../store/useSettings';
 import { VoiceProcessor, getVoiceAudioContext } from './audioProcessor';
 import { emitJoinVoicePresence, emitLeaveVoicePresence, emitUpdateVoicePresence } from './socket';
 
+/** De onde vem o som: a voz (microfone) ou a tela compartilhada. Cada um tem o seu volume. */
+type AudioKind = 'voice' | 'screen';
+
 interface AttachedAudioEntry {
   element: HTMLMediaElement;
   participantId: string;
+  kind: AudioKind;
 }
 
 type AudioElementWithSink = HTMLMediaElement & {
@@ -54,6 +58,8 @@ let mutedBeforeDeafen = false;
 
 /** Canal em que a pessoa quer estar. Usado para voltar sozinho depois de uma queda. */
 let wantedVoice: VoiceTarget | null = null;
+/** Quem estava compartilhando tela na última sincronização, para notar quem começou agora. */
+let previousSharerIds = new Set<string>();
 let rejoinTimer: ReturnType<typeof setTimeout> | null = null;
 let rejoinAttempts = 0;
 const REJOIN_DELAYS_MS = [1500, 4000, 8000, 15000];
@@ -159,9 +165,15 @@ async function applySinkToElement(element: HTMLMediaElement, deviceId: string): 
   }
 }
 
-function applyAudioSettingsToElement(element: HTMLMediaElement, participantId: string): void {
-  const { isDeafened, participantVolumes, selectedAudioOutputId } = useAppStore.getState();
-  const volumePercent = participantVolumes[participantId] ?? 100;
+function applyAudioSettingsToElement(
+  element: HTMLMediaElement,
+  participantId: string,
+  kind: AudioKind,
+): void {
+  const { isDeafened, participantVolumes, screenAudioVolumes, selectedAudioOutputId } =
+    useAppStore.getState();
+  const volumes = kind === 'screen' ? screenAudioVolumes : participantVolumes;
+  const volumePercent = volumes[participantId] ?? 100;
 
   element.muted = isDeafened;
   element.volume = Math.max(0, Math.min(1, volumePercent / 100));
@@ -171,8 +183,8 @@ function applyAudioSettingsToElement(element: HTMLMediaElement, participantId: s
 }
 
 function syncAllAttachedAudioElements(): void {
-  for (const { element, participantId } of attachedAudioElements.values()) {
-    applyAudioSettingsToElement(element, participantId);
+  for (const { element, participantId, kind } of attachedAudioElements.values()) {
+    applyAudioSettingsToElement(element, participantId, kind);
   }
 }
 
@@ -208,6 +220,7 @@ function syncParticipantsFromRoom(room: Room): void {
     isMuted: store.isMicMuted,
     isCameraOn: localHasCamera,
     isScreenSharing: localHasScreen,
+    hasScreenAudio: Boolean(local.getTrackPublication(Track.Source.ScreenShareAudio)?.track),
     isLocal: true,
   });
 
@@ -230,12 +243,14 @@ function syncParticipantsFromRoom(room: Room): void {
       screenTracksByUser.delete(remote.identity);
     }
 
+    const screenAudioPub = remote.getTrackPublication(Track.Source.ScreenShareAudio);
     list.push({
       userId: remote.identity,
       nickname: remote.name || remote.identity,
       isMuted: !remote.isMicrophoneEnabled,
       isCameraOn: hasCamera,
       isScreenSharing: hasScreen,
+      hasScreenAudio: hasScreen && Boolean(screenAudioPub?.track && !screenAudioPub.isMuted),
       isLocal: false,
     });
   }
@@ -252,11 +267,36 @@ function syncParticipantsFromRoom(room: Room): void {
     emitUpdateVoicePresence({ isCameraOn: localHasCamera, isScreenSharing: localHasScreen });
   }
 
-  // Atualiza automaticamente quem está em foco na visualização de tela.
-  const activeSharers = list.filter((p) => p.isScreenSharing);
-  const focusStillSharing = activeSharers.some((p) => p.userId === store.focusedScreenUserId);
-  if (!focusStillSharing) {
-    store.setFocusedScreenUserId(activeSharers[0]?.userId ?? null);
+  updateScreenFocus(list);
+}
+
+/**
+ * Escolhe qual tela aparece em destaque. A tela dos outros vem antes da sua:
+ * quem compartilha também quer ver o que os amigos estão mostrando.
+ * - Se a tela em destaque parou, passa para a de outra pessoa (ou a sua, se só ela sobrou).
+ * - Se alguém começou a compartilhar e você estava vendo a própria tela sem ter
+ *   escolhido isso, o destaque vai para a tela nova.
+ * - Uma tela escolhida na mão fica em destaque enquanto estiver no ar.
+ */
+function updateScreenFocus(list: VoiceParticipantInfo[]): void {
+  const store = useAppStore.getState();
+  const sharers = list.filter((p) => p.isScreenSharing);
+  const sharerIds = new Set(sharers.map((p) => p.userId));
+  const newcomers = sharers.filter((p) => !p.isLocal && !previousSharerIds.has(p.userId));
+  previousSharerIds = sharerIds;
+
+  const focused = sharers.find((p) => p.userId === store.focusedScreenUserId);
+  const firstOther = sharers.find((p) => !p.isLocal);
+
+  if (!focused) {
+    const next = firstOther ?? sharers[0] ?? null;
+    if (next?.userId !== store.focusedScreenUserId) {
+      store.setFocusedScreenUserId(next?.userId ?? null);
+    }
+    return;
+  }
+  if (focused.isLocal && !store.screenFocusManual && newcomers.length > 0) {
+    store.setFocusedScreenUserId(newcomers[0]!.userId);
   }
 }
 
@@ -269,11 +309,15 @@ function attachRemoteAudio(
   const key = publication.trackSid;
   if (attachedAudioElements.has(key)) return;
 
+  const kind: AudioKind = publication.source === Track.Source.ScreenShareAudio ? 'screen' : 'voice';
   const element = track.attach();
   element.style.display = 'none';
-  applyAudioSettingsToElement(element, participant.identity);
+  // Só para inspeção (DevTools e testes): de quem é e de onde vem o som.
+  element.dataset.participant = participant.identity;
+  element.dataset.source = kind;
+  applyAudioSettingsToElement(element, participant.identity, kind);
   document.body.appendChild(element);
-  attachedAudioElements.set(key, { element, participantId: participant.identity });
+  attachedAudioElements.set(key, { element, participantId: participant.identity, kind });
 }
 
 function detachRemoteAudio(track: RemoteTrack, publication: RemoteTrackPublication): void {
@@ -354,6 +398,7 @@ async function cleanupRoom(errorMessage: string | null): Promise<void> {
   activeProcessor = null;
   mutedBeforeDeafen = false;
   pttHeld = false;
+  previousSharerIds = new Set();
   removeAllAudioElements();
   clearAllVideoTracks();
   emitLeaveVoicePresence();
@@ -389,7 +434,9 @@ async function attachProcessor(room: Room): Promise<void> {
     const detail = error instanceof Error ? ` (${error.message})` : '';
     useAppStore
       .getState()
-      .setVoiceError(`Não foi possível iniciar ${processorName}; o microfone seguirá sem esse processamento.${detail}`);
+      .setVoiceError(
+        `Não foi possível iniciar ${processorName}; o microfone seguirá sem esse processamento.${detail}`,
+      );
   }
 }
 
@@ -809,9 +856,8 @@ export async function toggleScreenShare(): Promise<void> {
 
     const nowSharing = room.localParticipant.isScreenShareEnabled;
     useAppStore.getState().setScreenSharing(nowSharing);
-    if (nowSharing) {
-      useAppStore.getState().setFocusedScreenUserId(room.localParticipant.identity);
-    }
+    // O destaque não pula para a sua tela: se alguém já está compartilhando, você
+    // continua vendo a dele (updateScreenFocus só mostra a sua se for a única).
     syncParticipantsFromRoom(room);
     emitUpdateVoicePresence({ isScreenSharing: nowSharing });
   } catch (error) {
@@ -821,15 +867,24 @@ export async function toggleScreenShare(): Promise<void> {
   }
 }
 
-export function setParticipantVolume(userId: string, volume: number): void {
+function applyVolume(userId: string, kind: AudioKind, volume: number): number {
   const clamped = Math.max(0, Math.min(100, Math.round(volume)));
-  useAppStore.getState().setParticipantVolume(userId, clamped);
-
-  for (const { element, participantId } of attachedAudioElements.values()) {
-    if (participantId === userId) {
-      element.volume = clamped / 100;
+  for (const entry of attachedAudioElements.values()) {
+    if (entry.participantId === userId && entry.kind === kind) {
+      entry.element.volume = clamped / 100;
     }
   }
+  return clamped;
+}
+
+/** Volume da voz de uma pessoa (0 a 100). Não mexe no som da tela dela. */
+export function setParticipantVolume(userId: string, volume: number): void {
+  useAppStore.getState().setParticipantVolume(userId, applyVolume(userId, 'voice', volume));
+}
+
+/** Volume do som da tela que uma pessoa compartilha (0 a 100). Não mexe na voz dela. */
+export function setScreenAudioVolume(userId: string, volume: number): void {
+  useAppStore.getState().setScreenAudioVolume(userId, applyVolume(userId, 'screen', volume));
 }
 
 export async function selectAudioInputDevice(deviceId: string): Promise<void> {

@@ -32,11 +32,13 @@ function TopBanners() {
           }`}
         >
           <span>
-            {updateStatus.phase === 'downloading'
-              ? `Baixando atualização ${updateStatus.version}...`
-              : updateStatus.phase === 'installing'
-                ? `Instalando atualização ${updateStatus.version}...`
-                : updateStatus.message}
+            {updateStatus.phase === 'waiting'
+              ? `A versão ${updateStatus.version} será instalada quando você sair da chamada.`
+              : updateStatus.phase === 'downloading'
+                ? `Baixando atualização ${updateStatus.version}...`
+                : updateStatus.phase === 'installing'
+                  ? `Instalando atualização ${updateStatus.version}...`
+                  : updateStatus.message}
           </span>
           {updateStatus.phase === 'error' && (
             <button
