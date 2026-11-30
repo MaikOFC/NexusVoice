@@ -8,6 +8,7 @@ import {
   Hash,
   HeadphoneOff,
   Headphones,
+  LockKeyhole,
   Mic,
   MicOff,
   MonitorUp,
@@ -113,8 +114,17 @@ function ServerHeader({ server, isOwner }: { server: ServerDetails; isOwner: boo
             <span className="pointer-events-none absolute inset-0 bg-gradient-to-r from-ink-850/90 to-ink-850/45" />
           </>
         )}
-        <span className="relative z-10 truncate text-[15px] font-bold tracking-[-0.01em] text-fg">
-          {server.name}
+        <span className="relative z-10 flex min-w-0 items-center gap-2">
+          {server.iconUrl ? (
+            <img
+              src={mediaUrl(server.iconUrl) ?? undefined}
+              alt=""
+              className="h-7 w-7 shrink-0 rounded-lg object-cover"
+            />
+          ) : null}
+          <span className="truncate text-[15px] font-bold tracking-[-0.01em] text-fg">
+            {server.name}
+          </span>
         </span>
         {menuOpen ? (
           <X size={16} className="relative z-10 shrink-0 text-fg-muted" aria-hidden="true" />
@@ -409,6 +419,7 @@ export function ChannelSidebar({ server, onCreateChannel }: ChannelSidebarProps)
   const [error, setError] = useState<string | null>(null);
 
   const isOwner = Boolean(server && me && server.ownerId === me.id);
+  const isServerAdmin = Boolean(server?.members.find((member) => member.id === me?.id)?.isAdmin);
   const textChannels = server?.channels.filter((c) => c.type === 'text') ?? [];
   const voiceChannels = server?.channels.filter((c) => c.type === 'voice') ?? [];
 
@@ -524,24 +535,49 @@ export function ChannelSidebar({ server, onCreateChannel }: ChannelSidebarProps)
                         )}
                         <button
                           type="button"
+                          disabled={channel.isPrivate && !isOwner && !isServerAdmin}
+                          title={
+                            channel.isPrivate && !isOwner && !isServerAdmin
+                              ? 'Somente administradores podem entrar neste canal.'
+                              : undefined
+                          }
                           onClick={() => {
                             selectChannel(channel.id);
                             void joinVoiceChannel(server.id, channel.id, channel.name);
                           }}
-                          className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left"
+                          className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left disabled:cursor-not-allowed disabled:opacity-50"
                         >
-                          <Volume2
-                            size={14}
-                            className={`shrink-0 ${
-                              connectedHere
-                                ? 'text-live'
-                                : isSelected
-                                  ? 'text-nexus-300'
-                                  : 'text-fg-faint'
-                            }`}
-                            aria-hidden="true"
-                          />
+                          {channel.isPrivate ? (
+                            <LockKeyhole
+                              size={14}
+                              className={`shrink-0 ${
+                                connectedHere
+                                  ? 'text-live'
+                                  : isSelected
+                                    ? 'text-nexus-300'
+                                    : 'text-fg-faint'
+                              }`}
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <Volume2
+                              size={14}
+                              className={`shrink-0 ${
+                                connectedHere
+                                  ? 'text-live'
+                                  : isSelected
+                                    ? 'text-nexus-300'
+                                    : 'text-fg-faint'
+                              }`}
+                              aria-hidden="true"
+                            />
+                          )}
                           <span className="truncate">{channel.name}</span>
+                          {channel.maxParticipants !== null && (
+                            <span className="ml-auto shrink-0 text-[10px] text-fg-faint tabular-nums">
+                              {people.length}/{channel.maxParticipants}
+                            </span>
+                          )}
                           {connectedHere ? (
                             <span className="ml-auto flex shrink-0 items-center gap-1.5 text-[11px] font-bold text-live tabular-nums">
                               <span className="h-[7px] w-[7px] rounded-full bg-live shadow-[0_0_0_3px_rgb(61_220_151/0.18)]" />

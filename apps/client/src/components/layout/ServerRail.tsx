@@ -1,4 +1,5 @@
 import { MessageCircle, Plus, Search } from 'lucide-react';
+import { mediaUrl } from '../../lib/config';
 import { useAppStore } from '../../store/useAppStore';
 import { getInitials } from '../Avatar';
 import { Logo } from '../Logo';
@@ -97,7 +98,15 @@ export function ServerRail({
                   : 'border-line bg-ink-800 text-fg-soft hover:border-line-strong hover:bg-ink-700 hover:text-fg'
               }`}
             >
-              {getInitials(server.name)}
+              {server.iconUrl ? (
+                <img
+                  src={mediaUrl(server.iconUrl) ?? undefined}
+                  alt=""
+                  className="h-full w-full rounded-[14px] object-cover"
+                />
+              ) : (
+                getInitials(server.name)
+              )}
               {mentionTotal > 0 && (
                 <span className="absolute -right-1.5 -bottom-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-[3px] border-ink-950 bg-danger px-1 text-center text-[10px] leading-none font-extrabold text-white tabular-nums">
                   {mentionTotal > 99 ? '99+' : mentionTotal}

@@ -12,16 +12,29 @@ interface ServerSettingsModalProps {
 
 export function ServerSettingsModal({ server, onClose }: ServerSettingsModalProps) {
   const [name, setName] = useState(server.name);
+  const [iconFile, setIconFile] = useState<File | null>(null);
   const [coverFile, setCoverFile] = useState<File | null>(null);
+  const [iconPreviewUrl, setIconPreviewUrl] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const iconInput = useRef<HTMLInputElement | null>(null);
   const coverInput = useRef<HTMLInputElement | null>(null);
   const upsertServer = useAppStore((state) => state.upsertServer);
 
   useEffect(() => {
     setName(server.name);
   }, [server.id, server.name]);
+
+  useEffect(() => {
+    if (!iconFile) {
+      setIconPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(iconFile);
+    setIconPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [iconFile]);
 
   useEffect(() => {
     if (!coverFile) {
@@ -44,6 +57,10 @@ export function ServerSettingsModal({ server, onClose }: ServerSettingsModalProp
       });
       return;
     }
+    if (iconFile && iconFile.size > LIMITS.serverIconMaxBytes) {
+      setStatus({ ok: false, text: 'O ícone do servidor não pode passar de 8 MB.' });
+      return;
+    }
     if (coverFile && coverFile.size > LIMITS.serverCoverMaxBytes) {
       setStatus({ ok: false, text: 'A imagem da capa não pode passar de 10 MB.' });
       return;
@@ -51,6 +68,7 @@ export function ServerSettingsModal({ server, onClose }: ServerSettingsModalProp
 
     setBusy(true);
     let nameChanged = false;
+    let savedChanges = false;
     if (nextName !== server.name) {
       const result = await renameServer(server.id, nextName);
       if (!result.ok || !result.data) {
@@ -59,6 +77,7 @@ export function ServerSettingsModal({ server, onClose }: ServerSettingsModalProp
         return;
       }
       nameChanged = true;
+      savedChanges = true;
     }
 
     if (coverFile) {
@@ -75,6 +94,23 @@ export function ServerSettingsModal({ server, onClose }: ServerSettingsModalProp
       }
       upsertServer(result.data);
       setCoverFile(null);
+      savedChanges = true;
+    }
+
+    if (iconFile) {
+      const result = await api.uploadServerIcon(server.id, iconFile);
+      if (!result.ok || !result.data) {
+        setBusy(false);
+        setStatus({
+          ok: false,
+          text: savedChanges
+            ? `As alterações anteriores foram salvas, mas o ícone não: ${result.error ?? 'erro ao enviar a imagem.'}`
+            : (result.error ?? 'Não foi possível enviar o ícone.'),
+        });
+        return;
+      }
+      upsertServer(result.data);
+      setIconFile(null);
     }
 
     setBusy(false);
@@ -95,8 +131,23 @@ export function ServerSettingsModal({ server, onClose }: ServerSettingsModalProp
     setStatus({ ok: true, text: 'Capa removida.' });
   }
 
+  async function removeIcon(): Promise<void> {
+    setBusy(true);
+    setStatus(null);
+    const result = await api.removeServerIcon(server.id);
+    setBusy(false);
+    if (!result.ok || !result.data) {
+      setStatus({ ok: false, text: result.error ?? 'Não foi possível remover o ícone.' });
+      return;
+    }
+    upsertServer(result.data);
+    setIconFile(null);
+    setStatus({ ok: true, text: 'Ícone removido.' });
+  }
+
+  const currentIcon = iconPreviewUrl ?? mediaUrl(server.iconUrl);
   const currentCover = previewUrl ?? mediaUrl(server.coverUrl);
-  const hasChanges = name.trim() !== server.name || coverFile !== null;
+  const hasChanges = name.trim() !== server.name || iconFile !== null || coverFile !== null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink-950/75 p-4 backdrop-blur-sm">
@@ -110,7 +161,7 @@ export function ServerSettingsModal({ server, onClose }: ServerSettingsModalProp
           Editar servidor
         </h2>
         <p className="mt-1 text-xs text-fg-muted">
-          Atualize o nome e a imagem de capa que aparece para os membros e na descoberta.
+          Atualize o nome, o ícone e a imagem de capa do servidor.
         </p>
 
         <form onSubmit={(event) => void saveSettings(event)} className="mt-5 space-y-4">
@@ -125,6 +176,57 @@ export function ServerSettingsModal({ server, onClose }: ServerSettingsModalProp
               className="mt-1.5 w-full rounded-lg border border-line bg-ink-900 px-3 py-2 text-sm text-fg outline-none transition duration-150 ease-out focus:border-nexus-400 focus:ring-2 focus:ring-nexus-400/20"
             />
           </label>
+
+          <div>
+            <span className="block text-xs font-medium text-fg-muted">Ícone do servidor</span>
+            <div className="mt-1.5 flex h-24 w-24 items-center justify-center overflow-hidden rounded-2xl border border-line bg-ink-900 text-lg font-bold text-nexus-300">
+              {currentIcon ? (
+                <img
+                  src={currentIcon}
+                  alt="Prévia do ícone do servidor"
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <span>{name.trim().slice(0, 2).toUpperCase() || '?'}</span>
+              )}
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => iconInput.current?.click()}
+                className="cursor-pointer rounded-lg border border-line bg-ink-700 px-3 py-2 text-xs font-semibold text-fg transition duration-150 ease-out hover:bg-ink-600 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Escolher ícone
+              </button>
+              {server.iconUrl && !iconFile && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void removeIcon()}
+                  className="cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold text-danger transition duration-150 ease-out hover:bg-danger/10 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  Remover ícone
+                </button>
+              )}
+              {iconFile && (
+                <span className="max-w-full truncate text-xs text-fg-muted">{iconFile.name}</span>
+              )}
+              <input
+                ref={iconInput}
+                type="file"
+                accept="image/png,image/jpeg,image/gif,image/webp"
+                className="hidden"
+                onChange={(event) => {
+                  setIconFile(event.target.files?.[0] ?? null);
+                  event.target.value = '';
+                }}
+              />
+            </div>
+            <p className="mt-1.5 text-[11px] text-fg-faint">
+              PNG, JPG, GIF ou WEBP; máximo de 8 MB.
+            </p>
+          </div>
 
           <div>
             <span className="block text-xs font-medium text-fg-muted">Foto de capa</span>

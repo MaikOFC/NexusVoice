@@ -291,9 +291,10 @@ export async function createChannel(
   serverId: string,
   name: string,
   type: ChannelType,
+  options: { isPrivate?: boolean; maxParticipants?: number | null } = {},
 ): Promise<ActionResult<Channel>> {
   const result = await emitWithAck<Channel>((s, ack) =>
-    s.emit('channel:create', { serverId, name, type }, ack),
+    s.emit('channel:create', { serverId, name, type, ...options }, ack),
   );
   if (result.ok && result.data && type === 'text') {
     useAppStore.getState().selectChannel(result.data.id);

@@ -1,5 +1,5 @@
 import type { ServerDetails, ServerMember } from '@nexusvoice/shared';
-import { Crown, Gamepad2 } from 'lucide-react';
+import { Crown, Gamepad2, ShieldCheck } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
 import { Avatar } from '../Avatar';
 import { openProfileAt } from '../ProfileCard';
@@ -38,6 +38,11 @@ function MemberRow({
             {member.id === server.ownerId && (
               <span title="Dono do servidor" className="inline-flex shrink-0 text-warn">
                 <Crown size={12} aria-hidden="true" />
+              </span>
+            )}
+            {member.isAdmin && (
+              <span title="Administrador" className="inline-flex shrink-0 text-nexus-300">
+                <ShieldCheck size={12} aria-hidden="true" />
               </span>
             )}
           </div>

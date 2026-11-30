@@ -30,6 +30,7 @@ db.exec(`
     invite_code TEXT NOT NULL UNIQUE,
     owner_id TEXT NOT NULL,
     created_at TEXT NOT NULL,
+    icon_file TEXT,
     cover_file TEXT
   );
 
@@ -38,6 +39,7 @@ db.exec(`
     user_id TEXT NOT NULL,
     nickname TEXT NOT NULL,
     joined_at TEXT NOT NULL,
+    is_admin INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (server_id, user_id)
   );
 
@@ -47,7 +49,9 @@ db.exec(`
     name TEXT NOT NULL,
     type TEXT NOT NULL CHECK (type IN ('text', 'voice')),
     position INTEGER NOT NULL DEFAULT 0,
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    is_private INTEGER NOT NULL DEFAULT 0,
+    max_participants INTEGER
   );
 
   CREATE TABLE IF NOT EXISTS messages (
@@ -150,6 +154,10 @@ addColumnIfMissing('messages', 'edited_at', 'TEXT');
 addColumnIfMissing('messages', 'mentions', "TEXT NOT NULL DEFAULT '[]'");
 addColumnIfMissing('messages', 'link_previews', "TEXT NOT NULL DEFAULT '[]'");
 addColumnIfMissing('servers', 'cover_file', 'TEXT');
+addColumnIfMissing('servers', 'icon_file', 'TEXT');
+addColumnIfMissing('server_members', 'is_admin', 'INTEGER NOT NULL DEFAULT 0');
+addColumnIfMissing('channels', 'is_private', 'INTEGER NOT NULL DEFAULT 0');
+addColumnIfMissing('channels', 'max_participants', 'INTEGER');
 addColumnIfMissing('attachments', 'direct_message_id', 'TEXT');
 db.exec(`
   CREATE INDEX IF NOT EXISTS idx_attachments_direct_message

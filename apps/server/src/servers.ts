@@ -18,6 +18,7 @@ interface ServerRow {
   invite_code: string;
   owner_id: string;
   created_at: string;
+  icon_file: string | null;
   cover_file: string | null;
 }
 
@@ -28,6 +29,8 @@ interface ChannelRow {
   type: ChannelType;
   created_at: string;
   last_message_at: string | null;
+  is_private: number;
+  max_participants: number | null;
 }
 
 interface MemberRow {
@@ -38,6 +41,7 @@ interface MemberRow {
   avatar_file: string | null;
   banner_file: string | null;
   bio: string;
+  is_admin: number;
 }
 
 /** Diz se alguém está online agora e o que está jogando. Vem da memória do index.ts. */
@@ -74,7 +78,7 @@ export function getServerDetails(
 ): ServerDetails | null {
   const server = db
     .prepare(
-      'SELECT id, name, invite_code, owner_id, created_at, cover_file FROM servers WHERE id = ?',
+      'SELECT id, name, invite_code, owner_id, created_at, icon_file, cover_file FROM servers WHERE id = ?',
     )
     .get(serverId) as ServerRow | undefined;
 
@@ -84,7 +88,7 @@ export function getServerDetails(
 
   const channelRows = db
     .prepare(
-      `SELECT c.id, c.server_id, c.name, c.type, c.created_at,
+      `SELECT c.id, c.server_id, c.name, c.type, c.created_at, c.is_private, c.max_participants,
               (SELECT MAX(m.created_at) FROM messages m WHERE m.channel_id = c.id) AS last_message_at
        FROM channels c
        WHERE c.server_id = ?
@@ -95,7 +99,7 @@ export function getServerDetails(
   // JOIN com users: membros antigos (IDs de aba, de antes das contas) não aparecem mais.
   const memberRows = db
     .prepare(
-      `SELECT m.user_id, m.joined_at, u.username, u.display_name, u.avatar_file, u.banner_file, u.bio
+      `SELECT m.user_id, m.joined_at, m.is_admin, u.username, u.display_name, u.avatar_file, u.banner_file, u.bio
        FROM server_members m
        JOIN users u ON u.id = m.user_id
        WHERE m.server_id = ?
@@ -110,6 +114,8 @@ export function getServerDetails(
     type: c.type,
     createdAt: c.created_at,
     lastMessageAt: c.type === 'text' ? c.last_message_at : null,
+    isPrivate: c.is_private === 1,
+    maxParticipants: c.max_participants,
   }));
 
   const members: ServerMember[] = memberRows.map((m) => {
@@ -125,6 +131,7 @@ export function getServerDetails(
       joinedAt: m.joined_at,
       online: current.online,
       activity: current.online ? current.activity : null,
+      isAdmin: m.is_admin === 1,
     };
   });
 
@@ -134,6 +141,7 @@ export function getServerDetails(
     inviteCode: server.invite_code,
     ownerId: server.owner_id,
     createdAt: server.created_at,
+    iconUrl: mediaUrl(server.icon_file),
     coverUrl: mediaUrl(server.cover_file),
     channels,
     members,
@@ -163,7 +171,7 @@ export function getDiscoverableServers(userId: string, rawQuery = ''): Discovera
   const pattern = `%${query.replace(/[!%_]/g, '!$&')}%`;
   const rows = db
     .prepare(
-      `SELECT s.id, s.name, s.cover_file, COUNT(m.user_id) AS memberCount
+      `SELECT s.id, s.name, s.icon_file, s.cover_file, COUNT(m.user_id) AS memberCount
        FROM servers s
        JOIN server_members m ON m.server_id = s.id
        JOIN users u ON u.id = m.user_id
@@ -179,6 +187,7 @@ export function getDiscoverableServers(userId: string, rawQuery = ''): Discovera
     .all(userId, query, pattern) as Array<{
     id: string;
     name: string;
+    icon_file: string | null;
     cover_file: string | null;
     memberCount: number;
   }>;
@@ -186,6 +195,7 @@ export function getDiscoverableServers(userId: string, rawQuery = ''): Discovera
     id: server.id,
     name: server.name,
     memberCount: server.memberCount,
+    iconUrl: mediaUrl(server.icon_file),
     coverUrl: mediaUrl(server.cover_file),
   }));
 }
@@ -283,19 +293,81 @@ export function updateServerCover(
   coverFile: string | null,
   status: MemberStatusLookup,
 ): ActionResult<ServerDetails> {
+  return updateServerImage(serverId, requesterId, coverFile, status, 'cover');
+}
+
+export function updateServerIcon(
+  serverId: string,
+  requesterId: string,
+  iconFile: string | null,
+  status: MemberStatusLookup,
+): ActionResult<ServerDetails> {
+  return updateServerImage(serverId, requesterId, iconFile, status, 'icon');
+}
+
+function updateServerImage(
+  serverId: string,
+  requesterId: string,
+  imageFile: string | null,
+  status: MemberStatusLookup,
+  kind: 'cover' | 'icon',
+): ActionResult<ServerDetails> {
+  const column = kind === 'cover' ? 'cover_file' : 'icon_file';
   const server = db
-    .prepare('SELECT owner_id, cover_file FROM servers WHERE id = ?')
-    .get(serverId) as { owner_id: string; cover_file: string | null } | undefined;
+    .prepare(`SELECT owner_id, ${column} AS image_file FROM servers WHERE id = ?`)
+    .get(serverId) as { owner_id: string; image_file: string | null } | undefined;
   if (!server) return { ok: false, error: 'Servidor não encontrado.' };
   if (server.owner_id !== requesterId) {
     return { ok: false, error: 'Apenas o dono pode alterar este servidor.' };
   }
 
-  db.prepare('UPDATE servers SET cover_file = ? WHERE id = ?').run(coverFile, serverId);
-  if (server.cover_file !== coverFile) void deleteStoredFile(server.cover_file);
+  db.prepare(`UPDATE servers SET ${column} = ? WHERE id = ?`).run(imageFile, serverId);
+  if (server.image_file !== imageFile) void deleteStoredFile(server.image_file);
   const details = getServerDetails(serverId, status);
   if (!details) return { ok: false, error: 'Erro ao carregar o servidor atualizado.' };
   return { ok: true, data: details };
+}
+
+export function updateServerMemberAdmin(
+  serverId: string,
+  requesterId: string,
+  targetUserId: string,
+  isAdmin: boolean,
+  status: MemberStatusLookup,
+): ActionResult<ServerDetails> {
+  const server = db.prepare('SELECT owner_id FROM servers WHERE id = ?').get(serverId) as
+    { owner_id: string } | undefined;
+  if (!server) return { ok: false, error: 'Servidor não encontrado.' };
+  if (server.owner_id !== requesterId) {
+    return { ok: false, error: 'Apenas o dono pode gerenciar cargos.' };
+  }
+  if (targetUserId === server.owner_id) {
+    return { ok: false, error: 'O dono do servidor já tem todas as permissões.' };
+  }
+  const membership = db
+    .prepare('SELECT 1 FROM server_members WHERE server_id = ? AND user_id = ?')
+    .get(serverId, targetUserId);
+  if (!membership) return { ok: false, error: 'Esse usuário não é membro deste servidor.' };
+
+  db.prepare('UPDATE server_members SET is_admin = ? WHERE server_id = ? AND user_id = ?').run(
+    isAdmin ? 1 : 0,
+    serverId,
+    targetUserId,
+  );
+  const details = getServerDetails(serverId, status);
+  if (!details) return { ok: false, error: 'Erro ao carregar o servidor atualizado.' };
+  return { ok: true, data: details };
+}
+
+export function canAccessPrivateVoiceChannel(serverId: string, userId: string): boolean {
+  const membership = db
+    .prepare(
+      `SELECT s.owner_id, m.is_admin FROM servers s
+       JOIN server_members m ON m.server_id = s.id
+       WHERE s.id = ? AND m.user_id = ?`,
+    )
+    .get(serverId, userId) as { owner_id: string; is_admin: number } | undefined;
+  return Boolean(membership && (membership.owner_id === userId || membership.is_admin === 1));
 }
 
 export function joinServerByInvite(
@@ -374,8 +446,9 @@ export function leaveServer(serverId: string, userId: string): ActionResult {
 
 export function deleteServer(serverId: string, requesterId: string): ActionResult {
   const server = db
-    .prepare('SELECT owner_id, cover_file FROM servers WHERE id = ?')
-    .get(serverId) as { owner_id: string; cover_file: string | null } | undefined;
+    .prepare('SELECT owner_id, cover_file, icon_file FROM servers WHERE id = ?')
+    .get(serverId) as
+    { owner_id: string; cover_file: string | null; icon_file: string | null } | undefined;
 
   if (!server) {
     return { ok: false, error: 'Servidor não encontrado.' };
@@ -391,6 +464,7 @@ export function deleteServer(serverId: string, requesterId: string): ActionResul
   const files = collectAttachmentFiles('server', serverId);
   db.prepare('DELETE FROM servers WHERE id = ?').run(serverId);
   void deleteStoredFile(server.cover_file);
+  void deleteStoredFile(server.icon_file);
   for (const file of files) {
     void deleteStoredFile(file);
   }
@@ -402,6 +476,7 @@ export function createChannel(
   rawName: string,
   type: ChannelType,
   requesterId: string,
+  options: { isPrivate?: boolean; maxParticipants?: number | null } = {},
 ): ActionResult<Channel> {
   const server = db.prepare('SELECT owner_id FROM servers WHERE id = ?').get(serverId) as
     { owner_id: string } | undefined;
@@ -425,6 +500,23 @@ export function createChannel(
     };
   }
 
+  const isPrivate = options.isPrivate === true;
+  const maxParticipants = options.maxParticipants ?? null;
+  if (type === 'text' && (isPrivate || maxParticipants !== null)) {
+    return { ok: false, error: 'Privacidade e limite de participantes só valem para voz.' };
+  }
+  if (
+    maxParticipants !== null &&
+    (!Number.isInteger(maxParticipants) ||
+      maxParticipants < 1 ||
+      maxParticipants > LIMITS.voiceChannelMaxParticipants)
+  ) {
+    return {
+      ok: false,
+      error: `O limite deve ficar entre 1 e ${LIMITS.voiceChannelMaxParticipants} pessoas.`,
+    };
+  }
+
   const countRow = db
     .prepare('SELECT COUNT(*) AS total FROM channels WHERE server_id = ?')
     .get(serverId) as { total: number };
@@ -436,11 +528,13 @@ export function createChannel(
     type,
     createdAt: new Date().toISOString(),
     lastMessageAt: null,
+    isPrivate,
+    maxParticipants,
   };
 
   db.prepare(
-    `INSERT INTO channels (id, server_id, name, type, position, created_at)
-     VALUES (?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO channels (id, server_id, name, type, position, created_at, is_private, max_participants)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     channel.id,
     channel.serverId,
@@ -448,6 +542,8 @@ export function createChannel(
     channel.type,
     countRow.total,
     channel.createdAt,
+    channel.isPrivate ? 1 : 0,
+    channel.maxParticipants,
   );
 
   return { ok: true, data: channel };

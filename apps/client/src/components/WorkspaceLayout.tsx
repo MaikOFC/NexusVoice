@@ -165,7 +165,7 @@ export function WorkspaceLayout() {
           onClose={() => setChannelModalType(null)}
         />
       )}
-      <ProfileCard />
+      <ProfileCard onOpenDirectMessages={() => setDirectMessagesOpen(true)} />
       <SettingsModal />
     </div>
   );

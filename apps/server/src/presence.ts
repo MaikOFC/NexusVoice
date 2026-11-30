@@ -1,12 +1,13 @@
 import type { ActionResult, ChannelType, VoicePresenceUser } from '@nexusvoice/shared';
 import { getPublicUser } from './auth.js';
 import { db } from './db.js';
-import { isServerMember } from './servers.js';
+import { canAccessPrivateVoiceChannel, isServerMember } from './servers.js';
 
 interface ChannelLookupRow {
   id: string;
   server_id: string;
   type: ChannelType;
+  is_private: number;
 }
 
 // Guarda em qual canal de voz cada conexão (socket.id) está.
@@ -42,7 +43,7 @@ export function joinVoicePresence(
   isDeafened: boolean,
 ): { result: ActionResult; affectedServerIds: string[] } {
   const channel = db
-    .prepare('SELECT id, server_id, type FROM channels WHERE id = ?')
+    .prepare('SELECT id, server_id, type, is_private FROM channels WHERE id = ?')
     .get(channelId) as ChannelLookupRow | undefined;
 
   if (!channel || channel.type !== 'voice') {
@@ -56,6 +57,12 @@ export function joinVoicePresence(
   if (!user || !isServerMember(channel.server_id, userId)) {
     return {
       result: { ok: false, error: 'Você não é membro deste servidor.' },
+      affectedServerIds: [],
+    };
+  }
+  if (channel.is_private === 1 && !canAccessPrivateVoiceChannel(channel.server_id, userId)) {
+    return {
+      result: { ok: false, error: 'Apenas administradores podem entrar neste canal privado.' },
       affectedServerIds: [],
     };
   }
@@ -157,6 +164,17 @@ export function removeUserFromServerVoice(userId: string, serverId: string): boo
     }
   }
   return removed;
+}
+
+export function removeUserFromVoiceChannel(userId: string, channelId: string): string | null {
+  let affectedServerId: string | null = null;
+  for (const [socketId, entry] of voiceBySocket.entries()) {
+    if (entry.userId === userId && entry.channelId === channelId) {
+      affectedServerId = entry.serverId;
+      voiceBySocket.delete(socketId);
+    }
+  }
+  return affectedServerId;
 }
 
 export function clearVoicePresenceForChannel(channelId: string): string | null {

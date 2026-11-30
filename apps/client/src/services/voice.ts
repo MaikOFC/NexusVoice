@@ -756,9 +756,14 @@ export async function applyVoiceSettings(
   const track = getMicTrack(room);
   if (track && options.rebuildProcessor) {
     try {
-      await track.restartTrack(buildCaptureOptions());
-    } catch {
-      // Se não conseguir reabrir com as opções novas, segue com a faixa atual.
+      const captureOptions = buildCaptureOptions();
+      await track.applyConstraints({
+        noiseSuppression: captureOptions.noiseSuppression,
+        echoCancellation: captureOptions.echoCancellation,
+        autoGainControl: captureOptions.autoGainControl,
+      });
+    } catch (error) {
+      useAppStore.getState().setVoiceError(formatMicrophoneError(error));
     }
     await attachProcessor(room);
   } else if (activeProcessor) {

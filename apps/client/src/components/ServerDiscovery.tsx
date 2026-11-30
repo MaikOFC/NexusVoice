@@ -177,9 +177,9 @@ export function ServerDiscovery({ onCreateServer, onClose, onJoined }: ServerDis
                 className="flex items-center gap-3 rounded-xl border border-line bg-ink-800 p-3 transition duration-150 ease-out hover:border-line-strong"
               >
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[14px] bg-ink-700 text-sm font-bold text-nexus-300">
-                  {server.coverUrl ? (
+                  {server.iconUrl || server.coverUrl ? (
                     <img
-                      src={mediaUrl(server.coverUrl) ?? undefined}
+                      src={mediaUrl(server.iconUrl ?? server.coverUrl) ?? undefined}
                       alt=""
                       className="h-full w-full object-cover"
                     />

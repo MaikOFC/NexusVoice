@@ -23,7 +23,7 @@ import { getSettings } from '../store/useSettings';
 let rnnoiseBinary: Promise<ArrayBuffer> | null = null;
 let deepFilterWasmModule: Promise<WebAssembly.Module> | null = null;
 const loadedContexts = new WeakSet<BaseAudioContext>();
-const loadedDeepFilterContexts = new WeakSet<BaseAudioContext>();
+const deepFilterWorkletLoads = new WeakMap<BaseAudioContext, Promise<void>>();
 
 function getRnnoiseBinary(): Promise<ArrayBuffer> {
   rnnoiseBinary ??= loadRnnoise({ url: rnnoiseWasmUrl, simdUrl: rnnoiseSimdWasmUrl });
@@ -38,10 +38,16 @@ async function ensureWorklets(ctx: AudioContext): Promise<void> {
 }
 
 async function ensureDeepFilter(ctx: AudioContext): Promise<WebAssembly.Module> {
-  if (!loadedDeepFilterContexts.has(ctx)) {
-    await ctx.audioWorklet.addModule(deepFilterWorkletUrl);
-    loadedDeepFilterContexts.add(ctx);
+  let workletLoad = deepFilterWorkletLoads.get(ctx);
+  if (!workletLoad) {
+    workletLoad = ctx.audioWorklet.addModule(deepFilterWorkletUrl).catch((error: unknown) => {
+      deepFilterWorkletLoads.delete(ctx);
+      throw error;
+    });
+    deepFilterWorkletLoads.set(ctx, workletLoad);
   }
+  await workletLoad;
+
   if (!deepFilterWasmModule) {
     deepFilterWasmModule = fetch(deepFilterWasmUrl)
       .then((response) => {

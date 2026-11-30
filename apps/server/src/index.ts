@@ -44,7 +44,7 @@ import {
   searchUsers,
 } from './directMessages.js';
 import { buildLinkPreviews } from './linkPreview.js';
-import { createVoiceTokenForMember } from './livekit.js';
+import { createVoiceTokenForMember, evictFromPrivateVoiceChannels } from './livekit.js';
 import {
   clearVoicePresenceForChannel,
   clearVoicePresenceForServer,
@@ -54,6 +54,7 @@ import {
   leaveVoicePresence,
   refreshVoicePresenceUser,
   removeUserFromServerVoice,
+  removeUserFromVoiceChannel,
   updateVoicePresence,
 } from './presence.js';
 import {
@@ -72,6 +73,8 @@ import {
   syncMemberNickname,
   type MemberStatusLookup,
   updateServerCover,
+  updateServerIcon,
+  updateServerMemberAdmin,
 } from './servers.js';
 import {
   cleanupOrphanAttachments,
@@ -82,7 +85,7 @@ import {
   storeFile,
 } from './uploads.js';
 
-const API_VERSION = 4;
+const API_VERSION = 5;
 const PORT = Number(process.env.PORT ?? 3001);
 // Atrás do Caddy (servidor na nuvem) o certo é ouvir só em 127.0.0.1.
 const HOST = process.env.HOST?.trim() || '0.0.0.0';
@@ -374,12 +377,19 @@ io.on('connection', (socket: AppSocket) => {
       !payload ||
       typeof payload.serverId !== 'string' ||
       typeof payload.name !== 'string' ||
-      (payload.type !== 'text' && payload.type !== 'voice')
+      (payload.type !== 'text' && payload.type !== 'voice') ||
+      (payload.isPrivate !== undefined && typeof payload.isPrivate !== 'boolean') ||
+      (payload.maxParticipants !== undefined &&
+        payload.maxParticipants !== null &&
+        typeof payload.maxParticipants !== 'number')
     ) {
       ack?.({ ok: false, error: 'Dados inválidos para criar canal.' });
       return;
     }
-    const result = createChannel(payload.serverId, payload.name, payload.type, userId);
+    const result = createChannel(payload.serverId, payload.name, payload.type, userId, {
+      isPrivate: payload.isPrivate,
+      maxParticipants: payload.maxParticipants,
+    });
     if (result.ok) {
       broadcastServerUpdate(payload.serverId);
     }
@@ -894,6 +904,105 @@ fastify.delete<{ Params: { serverId: string } }>(
     if (!result.ok || !result.data) {
       const statusCode = result.error === 'Servidor não encontrado.' ? 404 : 403;
       return reply.code(statusCode).send(result);
+    }
+    broadcastServerUpdate(request.params.serverId);
+    return result;
+  },
+);
+
+fastify.post<{ Params: { serverId: string } }>(
+  '/api/servers/:serverId/icon',
+  async (request, reply) => {
+    const userId = await requireUser(request, reply);
+    if (!userId) return reply;
+    if (!allowUpload(userId)) {
+      return reply.code(429).send({ ok: false, error: 'Muitos envios seguidos. Espere um pouco.' });
+    }
+    const server = db
+      .prepare('SELECT owner_id FROM servers WHERE id = ?')
+      .get(request.params.serverId) as { owner_id: string } | undefined;
+    if (!server) return reply.code(404).send({ ok: false, error: 'Servidor não encontrado.' });
+    if (server.owner_id !== userId) {
+      return reply
+        .code(403)
+        .send({ ok: false, error: 'Apenas o dono pode alterar este servidor.' });
+    }
+
+    const upload = await readUpload(request, reply, LIMITS.serverIconMaxBytes);
+    if (!upload) return reply;
+    const type = detectFileType(upload.buffer, upload.fileName);
+    if (!type.isImage) {
+      return reply.code(400).send({ ok: false, error: 'Use uma imagem PNG, JPG, GIF ou WEBP.' });
+    }
+
+    const stored = await storeFile(upload.buffer, type.ext);
+    const result = updateServerIcon(request.params.serverId, userId, stored, memberStatus);
+    if (!result.ok || !result.data) {
+      await deleteStoredFile(stored);
+      return reply.code(400).send(result);
+    }
+    broadcastServerUpdate(request.params.serverId);
+    return result;
+  },
+);
+
+fastify.delete<{ Params: { serverId: string } }>(
+  '/api/servers/:serverId/icon',
+  async (request, reply) => {
+    const userId = await requireUser(request, reply);
+    if (!userId) return reply;
+    const result = updateServerIcon(request.params.serverId, userId, null, memberStatus);
+    if (!result.ok || !result.data) {
+      const statusCode = result.error === 'Servidor não encontrado.' ? 404 : 403;
+      return reply.code(statusCode).send(result);
+    }
+    broadcastServerUpdate(request.params.serverId);
+    return result;
+  },
+);
+
+fastify.patch<{ Params: { serverId: string; userId: string }; Body: { isAdmin?: unknown } }>(
+  '/api/servers/:serverId/members/:userId/admin',
+  async (request, reply) => {
+    const userId = await requireUser(request, reply);
+    if (!userId) return reply;
+    if (typeof request.body?.isAdmin !== 'boolean') {
+      return reply.code(400).send({ ok: false, error: 'Informe se o membro será administrador.' });
+    }
+
+    const result = updateServerMemberAdmin(
+      request.params.serverId,
+      userId,
+      request.params.userId,
+      request.body.isAdmin,
+      memberStatus,
+    );
+    if (!result.ok || !result.data) {
+      const statusCode = result.error === 'Servidor não encontrado.' ? 404 : 403;
+      return reply.code(statusCode).send(result);
+    }
+    if (!request.body.isAdmin) {
+      try {
+        const channelIds = await evictFromPrivateVoiceChannels(
+          request.params.serverId,
+          request.params.userId,
+        );
+        for (const channelId of channelIds) {
+          if (removeUserFromVoiceChannel(request.params.userId, channelId)) {
+            broadcastVoicePresence(request.params.serverId);
+          }
+        }
+      } catch (error) {
+        fastify.log.error(
+          { err: error, serverId: request.params.serverId, userId: request.params.userId },
+          'Failed to remove demoted admin from private voice channels',
+        );
+        broadcastServerUpdate(request.params.serverId);
+        return reply.code(502).send({
+          ok: false,
+          error: 'O cargo foi removido, mas não foi possível desconectar o membro da voz privada.',
+        });
+      }
     }
     broadcastServerUpdate(request.params.serverId);
     return result;

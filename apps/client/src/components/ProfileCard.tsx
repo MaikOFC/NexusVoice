@@ -1,6 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { PublicUser, ServerMember } from '@nexusvoice/shared';
-import { Crown, Gamepad2 } from 'lucide-react';
+import { Check, Crown, Gamepad2, MessageCircle, ShieldCheck, UserPlus } from 'lucide-react';
+import { api } from '../lib/api';
+import { respondToFriendRequest, sendFriendRequest } from '../services/socket';
 import { useAppStore } from '../store/useAppStore';
 import { Avatar, ProfileBanner } from './Avatar';
 
@@ -14,14 +16,20 @@ function formatDate(iso: string): string {
 }
 
 /** Cartão de perfil que abre ao clicar no nome ou avatar de alguém. */
-export function ProfileCard() {
+export function ProfileCard({ onOpenDirectMessages }: { onOpenDirectMessages: () => void }) {
   const target = useAppStore((s) => s.profileCard);
   const close = useAppStore((s) => s.openProfileCard);
   const servers = useAppStore((s) => s.servers);
+  const friends = useAppStore((s) => s.friends);
+  const friendRequests = useAppStore((s) => s.friendRequests);
   const me = useAppStore((s) => s.me);
   const myActivity = useAppStore((s) => s.gameActivity);
+  const selectDirectConversation = useAppStore((s) => s.selectDirectConversation);
   const setSettingsOpen = useAppStore((s) => s.setSettingsOpen);
+  const upsertServer = useAppStore((s) => s.upsertServer);
   const cardRef = useRef<HTMLDivElement | null>(null);
+  const [pendingAction, setPendingAction] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!target) return;
@@ -39,6 +47,11 @@ export function ProfileCard() {
     };
   }, [target, close]);
 
+  useEffect(() => {
+    setPendingAction(false);
+    setActionError(null);
+  }, [target?.userId]);
+
   if (!target) return null;
 
   const server = servers.find((s) => s.id === target.serverId);
@@ -54,12 +67,58 @@ export function ProfileCard() {
   const isMe = me?.id === target.userId;
   if (!member && isMe && me) member = me;
   if (!member) return null;
+  const profileTarget = target;
+  const profileMember = member;
 
+  const serverMember = Boolean(server?.members.some((m) => m.id === target.userId));
+  const friend = friends.find((item) => item.id === target.userId);
+  const request = friendRequests.find((item) => item.user.id === target.userId);
   const activity = isMe ? myActivity : (member.activity ?? null);
   const isOwner = Boolean(server && server.ownerId === member.id);
+  const canManageRole = Boolean(server && me && server.ownerId === me.id && serverMember && !isMe);
   const left = Math.max(8, Math.min(target.x, window.innerWidth - CARD_WIDTH - 8));
   // 400: altura aproximada do cartão com banner (5:2 em 300 px = 120 px), bio e rodapé.
   const top = Math.max(8, Math.min(target.y, window.innerHeight - 400));
+
+  async function addFriend(): Promise<void> {
+    setPendingAction(true);
+    setActionError(null);
+    const result = await sendFriendRequest(profileMember.username);
+    setPendingAction(false);
+    if (!result.ok) setActionError(result.error ?? 'Não foi possível enviar o pedido.');
+  }
+
+  async function acceptFriendRequest(): Promise<void> {
+    setPendingAction(true);
+    setActionError(null);
+    const result = await respondToFriendRequest(profileTarget.userId, true);
+    setPendingAction(false);
+    if (!result.ok) setActionError(result.error ?? 'Não foi possível aceitar o pedido.');
+  }
+
+  async function toggleAdminRole(): Promise<void> {
+    if (!server) return;
+    setPendingAction(true);
+    setActionError(null);
+    const result = await api.updateServerMemberAdmin(
+      server.id,
+      profileTarget.userId,
+      !profileMember.isAdmin,
+    );
+    setPendingAction(false);
+    if (!result.ok || !result.data) {
+      setActionError(result.error ?? 'Não foi possível atualizar o cargo.');
+      return;
+    }
+    upsertServer(result.data);
+  }
+
+  function openMessage(): void {
+    if (!friend) return;
+    selectDirectConversation(friend.conversationId);
+    close(null);
+    onOpenDirectMessages();
+  }
 
   return (
     <div
@@ -122,6 +181,66 @@ export function ProfileCard() {
             Membro desde {formatDate(member.joinedAt)}
             {isOwner ? ' · dono do servidor' : ''}
           </div>
+        )}
+
+        {!isMe && serverMember && (
+          <>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              {friend ? (
+                <span className="inline-flex items-center justify-center gap-1.5 rounded-[10px] bg-live/10 py-2 text-xs font-semibold text-live">
+                  <Check size={14} aria-hidden="true" />
+                  Amigos
+                </span>
+              ) : request?.direction === 'incoming' ? (
+                <button
+                  type="button"
+                  disabled={pendingAction}
+                  onClick={() => void acceptFriendRequest()}
+                  className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[10px] bg-brand py-2 text-xs font-semibold text-white shadow-brand transition duration-150 ease-out hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <Check size={14} aria-hidden="true" />
+                  Aceitar pedido
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={pendingAction || request?.direction === 'outgoing'}
+                  onClick={() => void addFriend()}
+                  className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[10px] bg-brand py-2 text-xs font-semibold text-white shadow-brand transition duration-150 ease-out hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <UserPlus size={14} aria-hidden="true" />
+                  {request?.direction === 'outgoing' ? 'Pedido enviado' : 'Adicionar amigo'}
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={!friend}
+                title={friend ? 'Enviar mensagem' : 'Adicione como amigo para enviar mensagens.'}
+                onClick={openMessage}
+                className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-line bg-ink-700 py-2 text-xs font-semibold text-fg-soft transition duration-150 ease-out hover:bg-ink-600 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <MessageCircle size={14} aria-hidden="true" />
+                Mensagem
+              </button>
+            </div>
+            {actionError && (
+              <p role="alert" className="mt-2 text-xs text-danger">
+                {actionError}
+              </p>
+            )}
+          </>
+        )}
+
+        {canManageRole && (
+          <button
+            type="button"
+            disabled={pendingAction}
+            onClick={() => void toggleAdminRole()}
+            className="mt-2 inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-line bg-ink-700 py-2 text-xs font-semibold text-fg-soft transition duration-150 ease-out hover:bg-ink-600 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <ShieldCheck size={14} aria-hidden="true" />
+            {member.isAdmin ? 'Remover cargo de administrador' : 'Tornar administrador'}
+          </button>
         )}
 
         {isMe && (

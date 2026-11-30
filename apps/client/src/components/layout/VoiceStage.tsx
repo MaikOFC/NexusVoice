@@ -3,6 +3,7 @@ import type { Channel, ServerDetails } from '@nexusvoice/shared';
 import {
   HeadphoneOff,
   Headphones,
+  LockKeyhole,
   Mic,
   MicOff,
   MonitorUp,
@@ -123,10 +124,15 @@ export function VoiceStage({ server, channel }: { server: ServerDetails; channel
   const screenFps = useAppStore((s) => s.screenFps);
   const voiceError = useAppStore((s) => s.voiceError);
   const voiceParticipants = useAppStore((s) => s.voiceParticipants);
+  const me = useAppStore((s) => s.me);
   const presence = useAppStore((s) => s.voicePresenceByServer[server.id]);
 
   const inThisCall = voiceStatus !== 'idle' && voiceChannelId === channel.id;
   const peopleHere = (presence ?? []).filter((p) => p.channelId === channel.id);
+  const canEnter =
+    !channel.isPrivate ||
+    server.ownerId === me?.id ||
+    Boolean(server.members.find((member) => member.id === me?.id)?.isAdmin);
 
   if (!inThisCall || voiceStatus === 'connecting') {
     return (
@@ -136,9 +142,18 @@ export function VoiceStage({ server, channel }: { server: ServerDetails; channel
             Canal de voz
           </div>
           <h3 className="mt-1.5 flex items-center justify-center gap-2 text-xl font-bold tracking-[-0.01em] text-fg">
-            <Volume2 size={20} className="shrink-0 text-nexus-300" aria-hidden="true" />
+            {channel.isPrivate ? (
+              <LockKeyhole size={20} className="shrink-0 text-nexus-300" aria-hidden="true" />
+            ) : (
+              <Volume2 size={20} className="shrink-0 text-nexus-300" aria-hidden="true" />
+            )}
             <span className="truncate">{channel.name}</span>
           </h3>
+          {channel.maxParticipants !== null && (
+            <p className="mt-1 text-xs text-fg-muted">
+              {peopleHere.length} de {channel.maxParticipants} participantes
+            </p>
+          )}
           {peopleHere.length > 0 ? (
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               {peopleHere.map((p) => (
@@ -156,13 +171,15 @@ export function VoiceStage({ server, channel }: { server: ServerDetails; channel
           )}
           <button
             type="button"
-            disabled={voiceStatus === 'connecting'}
+            disabled={voiceStatus === 'connecting' || !canEnter}
             onClick={() => void joinVoiceChannel(server.id, channel.id, channel.name)}
             className="mt-6 cursor-pointer rounded-[10px] bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-brand transition duration-150 ease-out hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {voiceStatus === 'connecting' && voiceChannelId === channel.id
-              ? 'Conectando...'
-              : 'Entrar no canal de voz'}
+            {!canEnter
+              ? 'Apenas administradores podem entrar'
+              : voiceStatus === 'connecting' && voiceChannelId === channel.id
+                ? 'Conectando...'
+                : 'Entrar no canal de voz'}
           </button>
           {voiceError && (
             <div className="mt-4 rounded-xl border border-danger/35 bg-danger/10 px-3 py-2 text-xs text-danger">

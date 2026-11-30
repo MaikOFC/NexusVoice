@@ -25,9 +25,11 @@ export const LIMITS = {
   bioMax: 190,
   serverNameMin: 2,
   serverNameMax: 50,
+  serverIconMaxBytes: 8 * 1024 * 1024,
   serverCoverMaxBytes: 10 * 1024 * 1024,
   channelNameMin: 1,
   channelNameMax: 32,
+  voiceChannelMaxParticipants: 99,
   messageMax: 2000,
   attachmentsPerMessage: 4,
   attachmentMaxBytes: 10 * 1024 * 1024,
@@ -61,6 +63,8 @@ export interface Channel {
   createdAt: string;
   /** Data da última mensagem do canal (só canais de texto). Usado para marcar canal não lido. */
   lastMessageAt: string | null;
+  isPrivate: boolean;
+  maxParticipants: number | null;
 }
 
 export interface ServerMember extends PublicUser {
@@ -70,6 +74,7 @@ export interface ServerMember extends PublicUser {
   online: boolean;
   /** Jogo ou atividade detectada pelo app de desktop (ex.: "VALORANT"). */
   activity: string | null;
+  isAdmin: boolean;
 }
 
 export interface ServerDetails {
@@ -78,6 +83,7 @@ export interface ServerDetails {
   inviteCode: string;
   ownerId: string;
   createdAt: string;
+  iconUrl: string | null;
   coverUrl: string | null;
   channels: Channel[];
   members: ServerMember[];
@@ -96,6 +102,7 @@ export interface DiscoverableServer {
   id: string;
   name: string;
   memberCount: number;
+  iconUrl: string | null;
   coverUrl: string | null;
 }
 
@@ -225,7 +232,13 @@ export interface ClientToServerEvents {
   'server:leave': (payload: { serverId: string }, ack?: (result: ActionResult) => void) => void;
   'server:delete': (payload: { serverId: string }, ack?: (result: ActionResult) => void) => void;
   'channel:create': (
-    payload: { serverId: string; name: string; type: ChannelType },
+    payload: {
+      serverId: string;
+      name: string;
+      type: ChannelType;
+      isPrivate?: boolean;
+      maxParticipants?: number | null;
+    },
     ack?: (result: ActionResult<Channel>) => void,
   ) => void;
   'channel:delete': (
