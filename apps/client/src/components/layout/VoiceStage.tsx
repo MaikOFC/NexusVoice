@@ -58,6 +58,60 @@ function DockButton({
   );
 }
 
+const selectClass =
+  'h-11 cursor-pointer rounded-[14px] border border-line bg-ink-750 px-3 py-3 text-xs leading-[18px] font-semibold text-fg-soft outline-none transition duration-150 ease-out hover:border-line-strong hover:text-fg focus:border-nexus-400 disabled:cursor-not-allowed disabled:opacity-50';
+
+/** Resolução e FPS da tela compartilhada. Aparecem na barra ou no topo, conforme a largura. */
+function QualitySelects({
+  resolution,
+  fps,
+  disabled,
+  hint,
+  className,
+}: {
+  resolution: ScreenResolution;
+  fps: ScreenFps;
+  disabled: boolean;
+  hint: string;
+  className: string;
+}) {
+  return (
+    <div className={`items-center gap-2 ${className}`}>
+      <select
+        value={resolution}
+        disabled={disabled}
+        title={hint}
+        aria-label="Resolução da tela"
+        onChange={(e) => setScreenShareQuality(e.target.value as ScreenResolution, fps)}
+        className={selectClass}
+      >
+        <option value="720p" className="bg-ink-900 text-fg">
+          720p (mais leve)
+        </option>
+        <option value="1080p" className="bg-ink-900 text-fg">
+          1080p (Full HD)
+        </option>
+      </select>
+
+      <select
+        value={fps}
+        disabled={disabled}
+        title={hint}
+        aria-label="FPS da tela"
+        onChange={(e) => setScreenShareQuality(resolution, Number(e.target.value) as ScreenFps)}
+        className={selectClass}
+      >
+        <option value={30} className="bg-ink-900 text-fg">
+          30 FPS
+        </option>
+        <option value={60} className="bg-ink-900 text-fg">
+          60 FPS
+        </option>
+      </select>
+    </div>
+  );
+}
+
 export function VoiceStage({ server, channel }: { server: ServerDetails; channel: Channel }) {
   const voiceStatus = useAppStore((s) => s.voiceStatus);
   const voiceChannelId = useAppStore((s) => s.voiceChannelId);
@@ -125,7 +179,9 @@ export function VoiceStage({ server, channel }: { server: ServerDetails; channel
     : 'No Windows, o áudio do sistema só vai junto ao compartilhar a tela inteira.';
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-4 pb-3 md:px-6">
+    // @container: o tamanho da barra depende da largura do painel, não da janela
+    // (com a lista de membros aberta, o painel fica estreito mesmo em janela grande).
+    <div className="@container relative flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-4 pb-3 md:px-6">
       <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-3.5 pb-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
@@ -153,6 +209,14 @@ export function VoiceStage({ server, channel }: { server: ServerDetails; channel
               <span className="truncate">{channel.name}</span>
             </h3>
           </div>
+          {/* Painel estreito: a qualidade da tela fica aqui, e a barra cabe numa linha só. */}
+          <QualitySelects
+            resolution={screenResolution}
+            fps={screenFps}
+            disabled={isScreenSharing}
+            hint={qualityHint}
+            className="flex @2xl:hidden"
+          />
         </div>
 
         {voiceError && (
@@ -216,39 +280,13 @@ export function VoiceStage({ server, channel }: { server: ServerDetails; channel
             <MonitorUp size={20} aria-hidden="true" />
           </DockButton>
 
-          <select
-            value={screenResolution}
+          <QualitySelects
+            resolution={screenResolution}
+            fps={screenFps}
             disabled={isScreenSharing}
-            title={qualityHint}
-            aria-label="Resolução da tela"
-            onChange={(e) => setScreenShareQuality(e.target.value as ScreenResolution, screenFps)}
-            className="h-11 cursor-pointer rounded-[14px] border border-line bg-ink-750 px-3 py-3 text-xs leading-[18px] font-semibold text-fg-soft outline-none transition duration-150 ease-out hover:border-line-strong hover:text-fg focus:border-nexus-400 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <option value="720p" className="bg-ink-900 text-fg">
-              720p (mais leve)
-            </option>
-            <option value="1080p" className="bg-ink-900 text-fg">
-              1080p (Full HD)
-            </option>
-          </select>
-
-          <select
-            value={screenFps}
-            disabled={isScreenSharing}
-            title={qualityHint}
-            aria-label="FPS da tela"
-            onChange={(e) =>
-              setScreenShareQuality(screenResolution, Number(e.target.value) as ScreenFps)
-            }
-            className="h-11 cursor-pointer rounded-[14px] border border-line bg-ink-750 px-3 py-3 text-xs leading-[18px] font-semibold text-fg-soft outline-none transition duration-150 ease-out hover:border-line-strong hover:text-fg focus:border-nexus-400 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <option value={30} className="bg-ink-900 text-fg">
-              30 FPS
-            </option>
-            <option value={60} className="bg-ink-900 text-fg">
-              60 FPS
-            </option>
-          </select>
+            hint={qualityHint}
+            className="hidden @2xl:flex"
+          />
 
           <span
             className="mx-0.5 hidden h-[26px] w-px bg-line-strong sm:block"
