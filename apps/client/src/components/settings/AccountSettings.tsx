@@ -87,10 +87,10 @@ export function AccountSettings() {
     <div>
       {status && (
         <div
-          className={`mb-4 rounded-lg border px-3 py-2 text-xs ${
+          className={`mb-4 rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
             status.ok
-              ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200'
-              : 'border-red-500/30 bg-red-500/10 text-red-300'
+              ? 'border-live/35 bg-live/10 text-live'
+              : 'border-danger/35 bg-danger/10 text-danger'
           }`}
         >
           {status.text}
@@ -99,17 +99,18 @@ export function AccountSettings() {
 
       <Section
         title="Perfil"
-        hint="Avatar e banner aceitam PNG, JPG, GIF e WEBP, inclusive animados. Na lista e no chat eles animam ao passar o mouse."
+        hint="Avatar e banner aceitam PNG, JPG, GIF e WEBP, inclusive animados. Na lista e no chat eles animam ao passar o mouse. O banner aparece na proporção 5:2 (960 x 384, por exemplo); o que passar disso é cortado nas bordas, como na prévia abaixo."
       >
-        <div className="overflow-hidden rounded-xl border border-zinc-700 bg-[#232428]">
-          <ProfileBanner url={me.bannerUrl} name={me.displayName} height={110} />
+        {/* Prévia do cartão de perfil, com o mesmo corte de banner que os outros veem. */}
+        <div className="max-w-md overflow-hidden rounded-xl border border-line bg-ink-900">
+          <ProfileBanner url={me.bannerUrl} name={me.displayName} />
           <div className="flex items-end gap-3 px-4 pb-4">
-            <div className="-mt-9 rounded-full border-[5px] border-[#232428]">
+            <div className="-mt-9 rounded-full border-[5px] border-ink-900 bg-ink-900">
               <Avatar url={me.avatarUrl} name={me.displayName} size={80} animate />
             </div>
             <div className="min-w-0 pb-1">
-              <div className="truncate text-lg font-bold text-white">{me.displayName}</div>
-              <div className="text-xs text-zinc-400">@{me.username}</div>
+              <div className="truncate text-lg font-bold text-fg">{me.displayName}</div>
+              <div className="text-xs text-fg-muted">@{me.username}</div>
             </div>
           </div>
         </div>
@@ -171,24 +172,27 @@ export function AccountSettings() {
           />
         </div>
 
-        <form onSubmit={(e) => void saveProfile(e)} className="space-y-2">
-          <label className="block text-xs text-zinc-400">
+        <form onSubmit={(e) => void saveProfile(e)} className="space-y-3">
+          <label className="block text-xs font-medium text-fg-muted">
             Nome de exibição
             <input
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
               maxLength={LIMITS.displayNameMax}
-              className={`${inputClass} mt-1`}
+              className={`${inputClass} mt-1.5`}
             />
           </label>
-          <label className="block text-xs text-zinc-400">
-            Sobre mim ({bio.length}/{LIMITS.bioMax})
+          <label className="block text-xs font-medium text-fg-muted">
+            Sobre mim{' '}
+            <span className="text-fg-faint tabular-nums">
+              ({bio.length}/{LIMITS.bioMax})
+            </span>
             <textarea
               value={bio}
               onChange={(e) => setBio(e.target.value)}
               maxLength={LIMITS.bioMax}
               rows={3}
-              className={`${inputClass} mt-1 resize-none`}
+              className={`${inputClass} mt-1.5 resize-none`}
             />
           </label>
           <button type="submit" disabled={busy === 'profile'} className={buttonClass}>
@@ -198,7 +202,7 @@ export function AccountSettings() {
       </Section>
 
       <Section title="Senha">
-        <form onSubmit={(e) => void savePassword(e)} className="space-y-2">
+        <form onSubmit={(e) => void savePassword(e)} className="space-y-2.5">
           <input
             type="password"
             placeholder="Senha atual"
@@ -229,13 +233,13 @@ export function AccountSettings() {
       </Section>
 
       <Section title="Sessão">
-        <p className="text-xs text-zinc-400">
-          Conectado em <span className="font-mono text-zinc-200">{getServerUrl()}</span>
+        <p className="text-xs text-fg-muted">
+          Conectado em <span className="font-mono text-fg-soft">{getServerUrl()}</span>
         </p>
         <button
           type="button"
           onClick={() => void signOut()}
-          className="cursor-pointer rounded-lg border border-red-500/40 px-3 py-1.5 text-xs font-medium text-red-300 hover:bg-red-500/10"
+          className="cursor-pointer rounded-[10px] border border-danger/40 px-3.5 py-2 text-xs font-semibold text-danger transition duration-150 ease-out hover:bg-danger/15"
         >
           Sair da conta
         </button>

@@ -1,4 +1,5 @@
 import type { ServerDetails, ServerMember } from '@nexusvoice/shared';
+import { Crown, Gamepad2 } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
 import { Avatar } from '../Avatar';
 import { openProfileAt } from '../ProfileCard';
@@ -14,33 +15,42 @@ function MemberRow({
 }) {
   const myActivity = useAppStore((s) => s.gameActivity);
   const activity = isMe ? myActivity : member.activity;
+  const isOnline = member.online || isMe;
+
   return (
     <li>
       <button
         type="button"
         onClick={(e) => openProfileAt(member.id, server.id, e)}
-        className={`flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-zinc-700/40 ${
-          member.online || isMe ? '' : 'opacity-45'
+        className={`flex w-full cursor-pointer items-center gap-2.5 rounded-[10px] px-2 py-1.5 text-left transition duration-150 ease-out hover:bg-ink-750 ${
+          isOnline ? '' : 'opacity-45'
         }`}
       >
         <Avatar
           url={member.avatarUrl}
           name={member.displayName}
           size={32}
-          status={member.online || isMe ? 'online' : 'offline'}
+          status={isOnline ? 'online' : 'offline'}
         />
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1">
-            <span className="truncate text-sm text-zinc-100">{member.displayName}</span>
+          <div className="flex items-center gap-1.5">
+            <span className="truncate text-[13px] font-semibold text-fg">{member.displayName}</span>
             {member.id === server.ownerId && (
-              <span title="Dono do servidor" className="text-xs text-amber-300">
-                ♛
+              <span title="Dono do servidor" className="inline-flex shrink-0 text-warn">
+                <Crown size={12} aria-hidden="true" />
               </span>
             )}
           </div>
-          {activity && member.online !== false && (
-            <div className="truncate text-[11px] text-zinc-400">Jogando {activity}</div>
-          )}
+          <div className="flex items-center gap-1 truncate text-[11px] text-fg-muted">
+            {activity && isOnline ? (
+              <>
+                <Gamepad2 size={12} className="shrink-0 text-aqua-400" aria-hidden="true" />
+                <span className="truncate">Jogando {activity}</span>
+              </>
+            ) : (
+              <span className="truncate">@{member.username}</span>
+            )}
+          </div>
         </div>
       </button>
     </li>
@@ -53,18 +63,21 @@ export function MemberList({ server }: { server: ServerDetails }) {
   const offline = server.members.filter((m) => !m.online && m.id !== me?.id);
 
   return (
-    <aside className="hidden w-60 shrink-0 overflow-y-auto bg-[#2b2d31] px-2 py-4 lg:block">
-      <h3 className="mb-1 px-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
+    <aside
+      aria-label="Membros"
+      className="hidden w-[232px] shrink-0 overflow-y-auto rounded-2xl border border-line bg-ink-850 p-2 shadow-panel lg:block"
+    >
+      <h3 className="px-2 pt-2 pb-1.5 text-[11px] font-bold tracking-[0.08em] text-fg-faint uppercase tabular-nums">
         Online: {online.length}
       </h3>
-      <ul className="mb-4 space-y-0.5">
+      <ul className="mb-3 space-y-0.5">
         {online.map((member) => (
           <MemberRow key={member.id} member={member} server={server} isMe={member.id === me?.id} />
         ))}
       </ul>
       {offline.length > 0 && (
         <>
-          <h3 className="mb-1 px-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
+          <h3 className="px-2 pt-2 pb-1.5 text-[11px] font-bold tracking-[0.08em] text-fg-faint uppercase tabular-nums">
             Offline: {offline.length}
           </h3>
           <ul className="space-y-0.5">

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { PublicUser, ServerMember } from '@nexusvoice/shared';
+import { Crown, Gamepad2 } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { Avatar, ProfileBanner } from './Avatar';
 
@@ -55,19 +56,21 @@ export function ProfileCard() {
   if (!member) return null;
 
   const activity = isMe ? myActivity : (member.activity ?? null);
+  const isOwner = Boolean(server && server.ownerId === member.id);
   const left = Math.max(8, Math.min(target.x, window.innerWidth - CARD_WIDTH - 8));
-  const top = Math.max(8, Math.min(target.y, window.innerHeight - 380));
+  // 400: altura aproximada do cartão com banner (5:2 em 300 px = 120 px), bio e rodapé.
+  const top = Math.max(8, Math.min(target.y, window.innerHeight - 400));
 
   return (
     <div
       ref={cardRef}
-      className="fixed z-[60] overflow-hidden rounded-xl border border-zinc-700 bg-[#232428] shadow-2xl"
+      className="fixed z-[60] overflow-hidden rounded-2xl border border-line-strong bg-ink-850 shadow-pop"
       style={{ left, top, width: CARD_WIDTH }}
     >
-      <ProfileBanner url={member.bannerUrl} name={member.displayName} height={100} />
+      <ProfileBanner url={member.bannerUrl} name={member.displayName} />
       <div className="px-4 pb-4">
         <div className="-mt-10 mb-2">
-          <div className="inline-block rounded-full border-[5px] border-[#232428]">
+          <div className="inline-block rounded-full border-4 border-ink-850 bg-ink-850">
             <Avatar
               url={member.avatarUrl}
               name={member.displayName}
@@ -79,47 +82,60 @@ export function ProfileCard() {
             />
           </div>
         </div>
-        <div className="rounded-lg bg-[#1e1f22] p-3">
-          <div className="text-lg font-bold leading-tight text-white">{member.displayName}</div>
-          <div className="text-xs text-zinc-400">@{member.username}</div>
 
-          {activity && (
-            <div className="mt-2 rounded-md bg-emerald-500/10 px-2 py-1.5 text-xs text-emerald-300">
-              🎮 Jogando <span className="font-semibold">{activity}</span>
+        <div className="px-0.5">
+          <div className="flex items-center gap-1.5">
+            <div className="truncate text-base leading-tight font-bold text-fg">
+              {member.displayName}
             </div>
-          )}
-
-          {member.bio && (
-            <div className="mt-3 border-t border-zinc-700/70 pt-2">
-              <div className="text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
-                Sobre mim
-              </div>
-              <p className="mt-1 whitespace-pre-wrap break-words text-xs text-zinc-200">
-                {member.bio}
-              </p>
-            </div>
-          )}
-
-          {member.joinedAt && (
-            <div className="mt-3 border-t border-zinc-700/70 pt-2 text-[11px] text-zinc-400">
-              Membro desde {formatDate(member.joinedAt)}
-              {server && server.ownerId === member.id ? ' · dono do servidor' : ''}
-            </div>
-          )}
-
-          {isMe && (
-            <button
-              type="button"
-              onClick={() => {
-                close(null);
-                setSettingsOpen(true);
-              }}
-              className="mt-3 w-full cursor-pointer rounded-md bg-emerald-600 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
-            >
-              Editar perfil
-            </button>
-          )}
+            {isOwner && (
+              <span title="Dono do servidor" className="inline-flex shrink-0 text-warn">
+                <Crown size={14} aria-hidden="true" />
+              </span>
+            )}
+          </div>
+          <div className="mt-0.5 text-xs text-fg-muted">@{member.username}</div>
         </div>
+
+        {activity && (
+          <div className="mt-2.5 flex items-center gap-1.5 rounded-xl border border-aqua-400/20 bg-aqua-400/10 px-2.5 py-1.5 text-xs text-aqua-400">
+            <Gamepad2 size={14} className="shrink-0" aria-hidden="true" />
+            <span className="truncate">
+              Jogando <span className="font-semibold text-fg">{activity}</span>
+            </span>
+          </div>
+        )}
+
+        {member.bio && (
+          <div className="mt-3 rounded-xl border border-line bg-ink-900 p-3">
+            <div className="text-[11px] font-bold tracking-[0.08em] text-fg-faint uppercase">
+              Sobre mim
+            </div>
+            <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-fg-soft">
+              {member.bio}
+            </p>
+          </div>
+        )}
+
+        {member.joinedAt && (
+          <div className="mt-3 border-t border-line pt-2.5 text-[11px] text-fg-muted">
+            Membro desde {formatDate(member.joinedAt)}
+            {isOwner ? ' · dono do servidor' : ''}
+          </div>
+        )}
+
+        {isMe && (
+          <button
+            type="button"
+            onClick={() => {
+              close(null);
+              setSettingsOpen(true);
+            }}
+            className="mt-3 w-full cursor-pointer rounded-[10px] bg-brand py-2 text-xs font-semibold text-white shadow-brand transition duration-150 ease-out hover:brightness-110 active:scale-[0.98]"
+          >
+            Editar perfil
+          </button>
+        )}
       </div>
     </div>
   );

@@ -15,6 +15,7 @@ import {
   type MessageAttachment,
   type ServerMember,
 } from '@nexusvoice/shared';
+import { FileText, Paperclip, SendHorizontal, X } from 'lucide-react';
 import { uploadAttachment } from '../../lib/api';
 import { emitTyping, sendTextMessage } from '../../services/socket';
 import { Avatar } from '../Avatar';
@@ -162,6 +163,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   const uploading = uploads.some((u) => !u.result && !u.error);
   const readyAttachments = uploads.filter((u) => u.result).map((u) => u.result!);
   const trimmedLength = draft.trim().length;
+  const sendLabel = uploading ? 'Enviando arquivo...' : 'Enviar';
 
   async function submit(): Promise<void> {
     if (sending || uploading) return;
@@ -243,17 +245,17 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   }
 
   return (
-    <div className="shrink-0 px-4 pb-1">
+    <div className="shrink-0 px-4 pt-1 pb-1">
       {error && (
-        <div className="mb-2 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs text-red-300">
+        <div className="mb-2 rounded-xl border border-danger/35 bg-danger/10 px-3 py-2 text-xs text-danger">
           {error}
         </div>
       )}
 
-      <div className="relative rounded-xl border border-zinc-700/80 bg-[#383a40] focus-within:border-emerald-500">
+      <div className="relative rounded-[14px] border border-line bg-ink-750 transition duration-150 ease-out focus-within:border-nexus-400/50 focus-within:shadow-[0_0_0_3px_rgb(143_125_255/0.15)]">
         {mentionOptions.length > 0 && (
-          <div className="absolute right-0 bottom-full left-0 mb-2 overflow-hidden rounded-lg border border-zinc-700 bg-[#2b2d31] shadow-xl">
-            <div className="px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
+          <div className="absolute right-0 bottom-full left-0 mb-2 overflow-hidden rounded-xl border border-line-strong bg-ink-850 p-1 shadow-pop">
+            <div className="px-2.5 pt-1.5 pb-1 text-[11px] font-bold tracking-[0.08em] text-fg-faint uppercase">
               Membros
             </div>
             {mentionOptions.map((member, index) => (
@@ -264,52 +266,60 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                   e.preventDefault();
                   insertMention(member);
                 }}
-                className={`flex w-full cursor-pointer items-center gap-2 px-3 py-1.5 text-left text-sm ${
-                  index === mentionIndex ? 'bg-zinc-700/70 text-white' : 'text-zinc-300'
+                className={`flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm transition duration-150 ease-out ${
+                  index === mentionIndex
+                    ? 'bg-ink-700 text-fg'
+                    : 'text-fg-soft hover:bg-ink-750 hover:text-fg'
                 }`}
               >
                 <Avatar url={member.avatarUrl} name={member.displayName} size={22} />
-                <span className="font-medium">{member.displayName}</span>
-                <span className="text-xs text-zinc-500">@{member.username}</span>
+                <span className="font-semibold">{member.displayName}</span>
+                <span className="text-xs text-fg-faint">@{member.username}</span>
               </button>
             ))}
           </div>
         )}
 
         {replyTo && (
-          <div className="flex items-center justify-between gap-2 rounded-t-xl border-b border-zinc-700/80 bg-[#2b2d31] px-3 py-1.5 text-xs text-zinc-300">
+          <div className="flex items-center justify-between gap-2 rounded-t-[13px] border-b border-line bg-ink-850 px-3 py-2 text-xs text-fg-muted">
             <span className="truncate">
               Respondendo a{' '}
-              <span className="font-semibold text-white">{replyTo.authorNickname}</span>
+              <span className="font-semibold text-nexus-300">{replyTo.authorNickname}</span>
             </span>
             <button
               type="button"
               onClick={onCancelReply}
-              className="cursor-pointer rounded px-1 text-zinc-400 hover:text-white"
+              className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-fg-muted transition duration-150 ease-out hover:bg-ink-700 hover:text-fg"
               title="Cancelar resposta (Esc)"
+              aria-label="Cancelar resposta (Esc)"
             >
-              ✕
+              <X size={14} aria-hidden="true" />
             </button>
           </div>
         )}
 
         {uploads.length > 0 && (
-          <div className="flex flex-wrap gap-2 border-b border-zinc-700/80 p-2">
+          <div className="flex flex-wrap gap-2 border-b border-line bg-ink-850/60 p-2.5">
             {uploads.map((upload) => (
               <div
                 key={upload.localId}
-                className={`relative w-36 rounded-lg border bg-[#2b2d31] p-2 text-[11px] ${
-                  upload.error ? 'border-red-500/50' : 'border-zinc-700'
+                className={`relative w-40 rounded-xl border bg-ink-850 p-2.5 pr-7 text-[11px] shadow-panel ${
+                  upload.error ? 'border-danger/50' : 'border-line-strong'
                 }`}
               >
-                <div className="truncate font-medium text-zinc-200">{upload.file.name}</div>
-                <div className="text-zinc-500">{formatBytes(upload.file.size)}</div>
+                <div className="flex items-center gap-1.5">
+                  <FileText size={13} className="shrink-0 text-nexus-300" aria-hidden="true" />
+                  <div className="truncate font-semibold text-fg">{upload.file.name}</div>
+                </div>
+                <div className="mt-0.5 text-fg-faint tabular-nums">
+                  {formatBytes(upload.file.size)}
+                </div>
                 {upload.error ? (
-                  <div className="mt-1 text-red-300">{upload.error}</div>
+                  <div className="mt-1 text-danger">{upload.error}</div>
                 ) : (
-                  <div className="mt-1 h-1 overflow-hidden rounded bg-zinc-700">
+                  <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-ink-700">
                     <div
-                      className="h-full bg-emerald-500 transition-all"
+                      className="h-full rounded-full bg-brand transition-all duration-150"
                       style={{ width: `${Math.round(upload.progress * 100)}%` }}
                     />
                   </div>
@@ -320,24 +330,26 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                     upload.cancel();
                     setUploads((list) => list.filter((u) => u.localId !== upload.localId));
                   }}
-                  className="absolute top-1 right-1 cursor-pointer rounded px-1 text-zinc-400 hover:text-white"
+                  className="absolute top-1.5 right-1.5 flex h-5 w-5 cursor-pointer items-center justify-center rounded-md text-fg-muted transition duration-150 ease-out hover:bg-ink-700 hover:text-fg"
                   title="Remover"
+                  aria-label="Remover"
                 >
-                  ✕
+                  <X size={12} aria-hidden="true" />
                 </button>
               </div>
             ))}
           </div>
         )}
 
-        <div className="flex items-end gap-2 p-2">
+        <div className="flex items-end gap-1.5 p-1.5">
           <button
             type="button"
             title="Anexar arquivo"
+            aria-label="Anexar arquivo"
             onClick={() => fileInputRef.current?.click()}
-            className="mb-0.5 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-zinc-600/60 text-lg leading-none text-zinc-200 hover:bg-zinc-500"
+            className="mb-0.5 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[9px] text-fg-soft transition duration-150 ease-out hover:bg-ink-700 hover:text-fg"
           >
-            +
+            <Paperclip size={18} aria-hidden="true" />
           </button>
           <input
             ref={fileInputRef}
@@ -358,13 +370,13 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
             onClick={(e) => detectMention(draft, e.currentTarget.selectionStart)}
             rows={Math.min(8, Math.max(1, draft.split('\n').length))}
             placeholder={`Conversar em #${channel.name}`}
-            className="max-h-48 min-h-[36px] flex-1 resize-none bg-transparent px-1 py-1.5 text-sm text-white placeholder-zinc-500 outline-none"
+            className="max-h-48 min-h-[34px] flex-1 resize-none bg-transparent px-1.5 py-1.5 text-sm text-fg placeholder-fg-faint outline-none"
           />
-          <div className="flex shrink-0 items-center gap-2 pb-1">
+          <div className="flex shrink-0 items-center gap-2">
             {trimmedLength > LIMITS.messageMax - 200 && (
               <span
                 className={`text-[11px] tabular-nums ${
-                  trimmedLength > LIMITS.messageMax ? 'font-semibold text-red-400' : 'text-zinc-500'
+                  trimmedLength > LIMITS.messageMax ? 'font-semibold text-danger' : 'text-fg-faint'
                 }`}
               >
                 {trimmedLength}/{LIMITS.messageMax}
@@ -372,13 +384,15 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
             )}
             <button
               type="button"
+              title={sendLabel}
+              aria-label={sendLabel}
               onClick={() => void submit()}
               disabled={
                 sending || uploading || (trimmedLength === 0 && readyAttachments.length === 0)
               }
-              className="cursor-pointer rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex h-[34px] w-[34px] shrink-0 cursor-pointer items-center justify-center rounded-[10px] bg-brand text-white shadow-brand transition duration-150 ease-out hover:brightness-110 active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
             >
-              {uploading ? 'Enviando arquivo...' : 'Enviar'}
+              <SendHorizontal size={17} aria-hidden="true" />
             </button>
           </div>
         </div>

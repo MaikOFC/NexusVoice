@@ -1,1 +1,123 @@
 @import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Inter Variable', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'Cascadia Code', Consolas, ui-monospace, monospace;
+
+  /* Fundo e superfícies, do mais escuro ao mais claro */
+  --color-ink-950: #08090d; /* fundo da janela, atrás dos painéis */
+  --color-ink-900: #0e1017; /* campos de texto, rodapés, menus */
+  --color-ink-850: #13161f; /* painéis laterais (canais, membros) */
+  --color-ink-800: #181c27; /* painel principal */
+  --color-ink-750: #1e2331; /* cartões, chips, linhas em hover */
+  --color-ink-700: #262c3d; /* botões secundários, item selecionado */
+  --color-ink-600: #333a4f; /* hover dos botões secundários, barras de rolagem */
+  --color-line: rgb(255 255 255 / 0.06); /* bordas discretas */
+  --color-line-strong: rgb(255 255 255 / 0.1); /* bordas de menus e destaques */
+
+  /* Texto */
+  --color-fg: #eef0f7; /* principal */
+  --color-fg-soft: #b8bed0; /* corpo das mensagens, itens comuns */
+  --color-fg-muted: #7f879c; /* detalhes, horários */
+  --color-fg-faint: #59607a; /* categorias, dicas */
+
+  /* Marca */
+  --color-nexus-300: #b3a8ff;
+  --color-nexus-400: #8f7dff;
+  --color-nexus-500: #7559ff;
+  --color-nexus-600: #5e41f2;
+  --color-aqua-400: #2fd4f0;
+
+  /* Estados */
+  --color-live: #3ddc97; /* conectado, falando, online */
+  --color-danger: #ff5a76; /* sair, apagar, mutado, erro */
+  --color-warn: #ffb84d; /* aviso, menção a você */
+
+  --shadow-panel: inset 0 1px 0 rgb(255 255 255 / 0.035), 0 10px 30px rgb(0 0 0 / 0.35);
+  --shadow-pop: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 16px 40px rgb(0 0 0 / 0.55);
+  --shadow-brand: 0 6px 20px rgb(117 89 255 / 0.32), inset 0 1px 0 rgb(255 255 255 / 0.18);
+  --shadow-live: 0 0 0 1px rgb(61 220 151 / 0.4), 0 0 24px rgb(61 220 151 / 0.18);
+}
+
+/* Gradiente da marca: ação principal, aba e servidor selecionados */
+@utility bg-brand {
+  background-image: linear-gradient(135deg, var(--color-nexus-500), var(--color-aqua-400));
+}
+
+/* Fundo da janela e da tela de login */
+@utility bg-app-glow {
+  background:
+    radial-gradient(900px 420px at 75% -10%, rgb(117 89 255 / 0.13), transparent 60%),
+    radial-gradient(700px 380px at 0% 110%, rgb(47 212 240 / 0.09), transparent 60%),
+    radial-gradient(560px 320px at 100% 100%, rgb(117 89 255 / 0.06), transparent 65%),
+    var(--color-ink-950);
+}
+
+/* Fundo sutil para cartões de participantes sem câmera */
+@utility bg-tile-radial {
+  background:
+    radial-gradient(circle at 50% 35%, rgb(117 89 255 / 0.09), transparent 65%),
+    linear-gradient(180deg, var(--color-ink-750), var(--color-ink-850));
+}
+
+/* Quem está falando: anel verde que pulsa devagar */
+@utility speaking-glow {
+  box-shadow:
+    0 0 0 2px var(--color-live),
+    0 0 14px rgb(61 220 151 / 0.4);
+  animation: speak 1.6s ease-in-out infinite;
+}
+
+@keyframes speak {
+  50% {
+    box-shadow:
+      0 0 0 2px var(--color-live),
+      0 0 24px rgb(61 220 151 / 0.6);
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+  body {
+    background-color: var(--color-ink-950);
+    color: var(--color-fg);
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-ink-600) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  *::-webkit-scrollbar-thumb {
+    background: rgb(51 58 79 / 0.75);
+    border-radius: 999px;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background: var(--color-ink-600);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-nexus-400);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: rgb(117 89 255 / 0.35);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
