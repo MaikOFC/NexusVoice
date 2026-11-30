@@ -1,4 +1,16 @@
+import type { ReactNode } from 'react';
 import type { Channel, ServerDetails } from '@nexusvoice/shared';
+import {
+  HeadphoneOff,
+  Headphones,
+  Mic,
+  MicOff,
+  MonitorUp,
+  PhoneOff,
+  Video,
+  VideoOff,
+  Volume2,
+} from 'lucide-react';
 import {
   joinVoiceChannel,
   leaveVoiceChannel,
@@ -12,28 +24,36 @@ import { useAppStore, type ScreenFps, type ScreenResolution } from '../../store/
 import { Avatar } from '../Avatar';
 import { VideoGrid } from '../VideoGrid';
 
-function CallButton({
+function DockButton({
   label,
   onClick,
   tone,
+  wide = false,
+  children,
 }: {
   label: string;
   onClick: () => void;
   tone: 'neutral' | 'on' | 'off' | 'danger';
+  wide?: boolean;
+  children: ReactNode;
 }) {
   const styles = {
-    neutral: 'bg-zinc-700 text-white hover:bg-zinc-600',
-    on: 'bg-emerald-600 text-white hover:bg-emerald-500',
-    off: 'bg-red-500/20 text-red-200 hover:bg-red-500/30',
-    danger: 'bg-red-600 text-white hover:bg-red-500',
+    neutral: 'bg-ink-700 text-fg hover:bg-ink-600',
+    on: 'bg-brand text-white shadow-[0_6px_18px_rgb(117_89_255/0.4)] hover:brightness-110',
+    off: 'bg-danger/15 text-danger hover:bg-danger/25',
+    danger: 'bg-danger text-white hover:brightness-110',
   };
   return (
     <button
       type="button"
+      title={label}
+      aria-label={label}
       onClick={onClick}
-      className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition ${styles[tone]}`}
+      className={`flex h-11 shrink-0 cursor-pointer items-center justify-center rounded-[14px] transition duration-150 ease-out active:scale-[0.96] ${
+        wide ? 'w-14' : 'w-11'
+      } ${styles[tone]}`}
     >
-      {label}
+      {children}
     </button>
   );
 }
@@ -57,38 +77,41 @@ export function VoiceStage({ server, channel }: { server: ServerDetails; channel
   if (!inThisCall || voiceStatus === 'connecting') {
     return (
       <div className="flex flex-1 items-center justify-center p-6">
-        <div className="w-full max-w-md rounded-xl border border-zinc-700/60 bg-[#2b2d31] p-6 text-center shadow-lg">
-          <div className="text-xs font-semibold uppercase tracking-wide text-emerald-400">
+        <div className="w-full max-w-md rounded-2xl border border-line bg-linear-to-b from-nexus-500/[0.07] via-ink-850 to-ink-850 p-7 text-center shadow-panel">
+          <div className="text-[11px] font-bold tracking-[0.08em] text-fg-faint uppercase">
             Canal de voz
           </div>
-          <h3 className="mt-1 text-xl font-bold text-white">🔊 {channel.name}</h3>
+          <h3 className="mt-1.5 flex items-center justify-center gap-2 text-xl font-bold tracking-[-0.01em] text-fg">
+            <Volume2 size={20} className="shrink-0 text-nexus-300" aria-hidden="true" />
+            <span className="truncate">{channel.name}</span>
+          </h3>
           {peopleHere.length > 0 ? (
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               {peopleHere.map((p) => (
                 <div
                   key={p.userId}
-                  className="flex items-center gap-1.5 rounded-full bg-[#1e1f22] py-1 pr-3 pl-1 text-xs"
+                  className="flex items-center gap-2 rounded-full border border-line bg-ink-750 py-1 pr-3 pl-1 text-xs font-medium text-fg-soft"
                 >
                   <Avatar url={p.avatarUrl} name={p.nickname} size={22} />
-                  {p.nickname}
+                  <span>{p.nickname}</span>
                 </div>
               ))}
             </div>
           ) : (
-            <p className="mt-2 text-sm text-zinc-400">Ninguém por aqui ainda.</p>
+            <p className="mt-2 text-sm text-fg-muted">Ninguém por aqui ainda.</p>
           )}
           <button
             type="button"
             disabled={voiceStatus === 'connecting'}
             onClick={() => void joinVoiceChannel(server.id, channel.id, channel.name)}
-            className="mt-5 cursor-pointer rounded-lg bg-emerald-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-60"
+            className="mt-6 cursor-pointer rounded-[10px] bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-brand transition duration-150 ease-out hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {voiceStatus === 'connecting' && voiceChannelId === channel.id
               ? 'Conectando...'
               : 'Entrar no canal de voz'}
           </button>
           {voiceError && (
-            <div className="mt-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+            <div className="mt-4 rounded-xl border border-danger/35 bg-danger/10 px-3 py-2 text-xs text-danger">
               {voiceError}
             </div>
           )}
@@ -97,84 +120,43 @@ export function VoiceStage({ server, channel }: { server: ServerDetails; channel
     );
   }
 
-  return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4 md:p-6">
-      <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <span
-              className={`text-[11px] font-semibold uppercase tracking-wide ${
-                voiceStatus === 'reconnecting' ? 'text-amber-300' : 'text-emerald-400'
-              }`}
-            >
-              {voiceStatus === 'reconnecting'
-                ? 'Reconectando...'
-                : `Chamada ativa (${voiceParticipants.length})`}
-            </span>
-            <h3 className="text-lg font-bold text-white">🔊 {channel.name}</h3>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <CallButton
-              label={isMicMuted ? 'Desmutar' : 'Mutar'}
-              tone={isMicMuted ? 'off' : 'neutral'}
-              onClick={() => void toggleMicrophoneMute()}
-            />
-            <CallButton
-              label={isDeafened ? 'Voltar a ouvir' : 'Ensurdecer'}
-              tone={isDeafened ? 'off' : 'neutral'}
-              onClick={() => void toggleDeafen()}
-            />
-            <CallButton
-              label={isCameraOn ? 'Desligar câmera' : 'Ligar câmera'}
-              tone={isCameraOn ? 'on' : 'neutral'}
-              onClick={() => void toggleCamera()}
-            />
-            <CallButton
-              label={isScreenSharing ? 'Parar tela' : 'Compartilhar tela'}
-              tone={isScreenSharing ? 'on' : 'neutral'}
-              onClick={() => void toggleScreenShare()}
-            />
-            <CallButton
-              label="Desconectar"
-              tone="danger"
-              onClick={() => void leaveVoiceChannel()}
-            />
-          </div>
-        </div>
+  const qualityHint = isScreenSharing
+    ? 'Pare e compartilhe de novo para mudar a qualidade.'
+    : 'No Windows, o áudio do sistema só vai junto ao compartilhar a tela inteira.';
 
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-[#2b2d31] px-3 py-2 text-xs">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold text-zinc-300">Qualidade da tela:</span>
-            <select
-              value={screenResolution}
-              disabled={isScreenSharing}
-              onChange={(e) => setScreenShareQuality(e.target.value as ScreenResolution, screenFps)}
-              className="rounded border border-zinc-700 bg-[#1e1f22] px-2 py-1 text-xs text-zinc-100 outline-none disabled:opacity-60"
-            >
-              <option value="720p">720p (mais leve)</option>
-              <option value="1080p">1080p (Full HD)</option>
-            </select>
-            <select
-              value={screenFps}
-              disabled={isScreenSharing}
-              onChange={(e) =>
-                setScreenShareQuality(screenResolution, Number(e.target.value) as ScreenFps)
-              }
-              className="rounded border border-zinc-700 bg-[#1e1f22] px-2 py-1 text-xs text-zinc-100 outline-none disabled:opacity-60"
-            >
-              <option value={30}>30 FPS</option>
-              <option value={60}>60 FPS</option>
-            </select>
+  return (
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-4 pb-3 md:px-6">
+      <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-3.5 pb-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  voiceStatus === 'reconnecting'
+                    ? 'bg-warn'
+                    : 'bg-live shadow-[0_0_0_3px_rgb(61_220_151/0.18)]'
+                }`}
+                aria-hidden="true"
+              />
+              <span
+                className={`text-[11px] font-bold tracking-[0.08em] uppercase tabular-nums ${
+                  voiceStatus === 'reconnecting' ? 'text-warn' : 'text-live'
+                }`}
+              >
+                {voiceStatus === 'reconnecting'
+                  ? 'Reconectando...'
+                  : `Chamada ativa (${voiceParticipants.length})`}
+              </span>
+            </div>
+            <h3 className="mt-0.5 flex items-center gap-2 text-lg font-bold tracking-[-0.01em] text-fg">
+              <Volume2 size={18} className="shrink-0 text-fg-muted" aria-hidden="true" />
+              <span className="truncate">{channel.name}</span>
+            </h3>
           </div>
-          <span className="text-[11px] text-zinc-400">
-            {isScreenSharing
-              ? 'Pare e compartilhe de novo para mudar a qualidade.'
-              : 'No Windows, o áudio do sistema só vai junto ao compartilhar a tela inteira.'}
-          </span>
         </div>
 
         {voiceError && (
-          <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+          <div className="rounded-xl border border-danger/35 bg-danger/10 px-3 py-2 text-xs text-danger">
             {voiceError}
           </div>
         )}
@@ -182,6 +164,102 @@ export function VoiceStage({ server, channel }: { server: ServerDetails; channel
         <div className="flex flex-1 items-center">
           <VideoGrid serverId={server.id} />
         </div>
+      </div>
+
+      <div className="pointer-events-none sticky bottom-3 z-10 mt-auto flex flex-col items-center gap-1.5 pt-2">
+        <div
+          role="toolbar"
+          aria-label="Controles da chamada"
+          className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-line-strong bg-ink-850/85 p-2 shadow-pop backdrop-blur-md"
+        >
+          <DockButton
+            label={isMicMuted ? 'Desmutar' : 'Mutar'}
+            tone={isMicMuted ? 'off' : 'neutral'}
+            onClick={() => void toggleMicrophoneMute()}
+          >
+            {isMicMuted ? (
+              <MicOff size={20} aria-hidden="true" />
+            ) : (
+              <Mic size={20} aria-hidden="true" />
+            )}
+          </DockButton>
+
+          <DockButton
+            label={isDeafened ? 'Voltar a ouvir' : 'Ensurdecer'}
+            tone={isDeafened ? 'off' : 'neutral'}
+            onClick={() => void toggleDeafen()}
+          >
+            {isDeafened ? (
+              <HeadphoneOff size={20} aria-hidden="true" />
+            ) : (
+              <Headphones size={20} aria-hidden="true" />
+            )}
+          </DockButton>
+
+          <DockButton
+            label={isCameraOn ? 'Desligar câmera' : 'Ligar câmera'}
+            tone={isCameraOn ? 'on' : 'neutral'}
+            onClick={() => void toggleCamera()}
+          >
+            {isCameraOn ? (
+              <Video size={20} aria-hidden="true" />
+            ) : (
+              <VideoOff size={20} aria-hidden="true" />
+            )}
+          </DockButton>
+
+          <DockButton
+            label={isScreenSharing ? 'Parar tela' : 'Compartilhar tela'}
+            tone={isScreenSharing ? 'on' : 'neutral'}
+            onClick={() => void toggleScreenShare()}
+          >
+            <MonitorUp size={20} aria-hidden="true" />
+          </DockButton>
+
+          <select
+            value={screenResolution}
+            disabled={isScreenSharing}
+            title={qualityHint}
+            aria-label="Resolução da tela"
+            onChange={(e) => setScreenShareQuality(e.target.value as ScreenResolution, screenFps)}
+            className="h-11 cursor-pointer rounded-[14px] border border-line bg-ink-750 px-3 text-xs font-semibold text-fg-soft outline-none transition duration-150 ease-out hover:border-line-strong hover:text-fg focus:border-nexus-400 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <option value="720p">720p (mais leve)</option>
+            <option value="1080p">1080p (Full HD)</option>
+          </select>
+
+          <select
+            value={screenFps}
+            disabled={isScreenSharing}
+            title={qualityHint}
+            aria-label="FPS da tela"
+            onChange={(e) =>
+              setScreenShareQuality(screenResolution, Number(e.target.value) as ScreenFps)
+            }
+            className="h-11 cursor-pointer rounded-[14px] border border-line bg-ink-750 px-3 text-xs font-semibold text-fg-soft outline-none transition duration-150 ease-out hover:border-line-strong hover:text-fg focus:border-nexus-400 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <option value={30}>30 FPS</option>
+            <option value={60}>60 FPS</option>
+          </select>
+
+          <span
+            className="mx-0.5 hidden h-[26px] w-px bg-line-strong sm:block"
+            aria-hidden="true"
+          />
+
+          <DockButton
+            label="Desconectar"
+            tone="danger"
+            wide
+            onClick={() => void leaveVoiceChannel()}
+          >
+            <PhoneOff size={20} aria-hidden="true" />
+          </DockButton>
+        </div>
+
+        <span className="pointer-events-auto rounded-full bg-ink-950/65 px-2.5 py-0.5 text-center text-[11px] text-fg-faint backdrop-blur-sm">
+          {qualityHint}
+        </span>
       </div>
     </div>
   );

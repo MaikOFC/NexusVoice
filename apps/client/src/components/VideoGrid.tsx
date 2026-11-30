@@ -1,6 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { VoicePresenceUser } from '@nexusvoice/shared';
 import {
+  HeadphoneOff,
+  LayoutGrid,
+  Maximize2,
+  Mic,
+  MicOff,
+  Minimize2,
+  MonitorUp,
+  Volume2,
+} from 'lucide-react';
+import {
   attachCameraTrack,
   attachScreenTrack,
   setParticipantVolume,
@@ -16,15 +26,20 @@ function VolumeSlider({
   value,
   onChange,
   title,
+  icon,
 }: {
   label: string;
   value: number;
   onChange: (value: number) => void;
   title: string;
+  icon: ReactNode;
 }) {
   return (
-    <label className="flex items-center gap-1.5" title={title}>
-      <span className="text-[11px] text-zinc-400">{label}</span>
+    <label className="flex items-center gap-2 text-xs text-fg-muted" title={title}>
+      <span className="flex shrink-0 items-center text-fg-muted" aria-hidden="true">
+        {icon}
+      </span>
+      <span className="whitespace-nowrap">{label}</span>
       <input
         type="range"
         min={0}
@@ -32,9 +47,11 @@ function VolumeSlider({
         value={value}
         aria-label={title}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="h-1 w-20 cursor-pointer accent-emerald-500"
+        className="h-1 w-[120px] cursor-pointer accent-nexus-400"
       />
-      <span className="w-8 text-right font-mono text-[10px] text-zinc-300">{value}%</span>
+      <span className="w-9 text-right text-[11px] font-medium text-fg-soft tabular-nums">
+        {value}%
+      </span>
     </label>
   );
 }
@@ -106,44 +123,50 @@ function ScreenStage({
       data-screen-stage={sharer.userId}
       className={
         isFullscreen
-          ? 'flex h-screen w-screen flex-col overflow-hidden bg-[#1e1f22]'
-          : 'overflow-hidden rounded-xl border border-emerald-500/40 bg-[#1e1f22] shadow-xl'
+          ? 'flex h-screen w-screen flex-col overflow-hidden bg-ink-950'
+          : 'overflow-hidden rounded-2xl border border-line-strong bg-ink-900 shadow-[0_0_0_1px_rgb(143_125_255/0.12),0_14px_40px_rgb(0_0_0/0.45)]'
       }
     >
-      <div className="space-y-2 border-b border-zinc-800 bg-[#232428] px-3 py-2 text-xs">
+      <div className="space-y-2 border-b border-line bg-ink-850 px-3 py-2.5 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
           {tabs ?? (
             <div className="flex items-center gap-2">
-              <span className="h-2 w-2 rounded-full bg-emerald-400" />
-              <span className="font-semibold text-white">{screenTitle(sharer)}</span>
+              <span className="h-[7px] w-[7px] rounded-full bg-live shadow-[0_0_0_3px_rgb(61_220_151/0.18)]" />
+              <span className="font-bold text-fg">{screenTitle(sharer)}</span>
             </div>
           )}
-          <div className="flex items-center gap-2">
-            {fullscreenError && <span className="text-red-300">{fullscreenError}</span>}
+          <div className="flex items-center gap-1.5">
+            {fullscreenError && <span className="text-danger">{fullscreenError}</span>}
             {actions}
             <button
               type="button"
               onClick={() => void toggleFullscreen()}
               aria-pressed={isFullscreen}
-              className="cursor-pointer rounded bg-zinc-700 px-2 py-1 font-medium text-white transition hover:bg-zinc-600"
+              className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-[9px] border border-line bg-ink-750 px-2.5 text-xs font-semibold text-fg-soft transition duration-150 ease-out hover:border-line-strong hover:bg-ink-700 hover:text-fg"
             >
-              {isFullscreen ? 'Sair da tela cheia' : 'Tela cheia'}
+              {isFullscreen ? (
+                <Minimize2 size={14} aria-hidden="true" />
+              ) : (
+                <Maximize2 size={14} aria-hidden="true" />
+              )}
+              <span>{isFullscreen ? 'Sair da tela cheia' : 'Tela cheia'}</span>
             </button>
           </div>
         </div>
 
         {!sharer.isLocal && (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
             {sharer.hasScreenAudio ? (
               <VolumeSlider
                 label="Som da tela"
                 value={screenVolume}
                 onChange={(v) => setScreenAudioVolume(sharer.userId, v)}
                 title={`Volume do som da tela de ${sharer.nickname}`}
+                icon={<Volume2 size={14} />}
               />
             ) : (
               <span
-                className="text-[11px] text-zinc-500"
+                className="text-[11px] text-fg-faint"
                 title="No Windows, o som só vai junto ao compartilhar a tela inteira ou uma aba do navegador."
               >
                 Esta transmissão está sem som
@@ -154,6 +177,7 @@ function ScreenStage({
               value={voiceVolume}
               onChange={(v) => setParticipantVolume(sharer.userId, v)}
               title={`Volume da voz de ${sharer.nickname}`}
+              icon={<Mic size={14} />}
             />
           </div>
         )}
@@ -162,8 +186,8 @@ function ScreenStage({
       <div
         className={
           isFullscreen
-            ? 'flex min-h-0 flex-1 items-center justify-center bg-black'
-            : `flex ${videoHeight} items-center justify-center bg-black`
+            ? 'relative flex min-h-0 flex-1 items-center justify-center bg-ink-950'
+            : `relative flex ${videoHeight} items-center justify-center bg-ink-950`
         }
       >
         <video
@@ -177,6 +201,10 @@ function ScreenStage({
               : `${videoHeight} w-full object-contain`
           }
         />
+        <span className="pointer-events-none absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-ink-950/65 px-2.5 py-1 text-xs font-semibold text-fg backdrop-blur-md">
+          <span className="h-[7px] w-[7px] rounded-full bg-live shadow-[0_0_0_3px_rgb(61_220_151/0.18)]" />
+          {screenTitle(sharer)}
+        </span>
       </div>
     </div>
   );
@@ -194,11 +222,13 @@ function ScreenTabs({
 }) {
   return (
     <div
-      className="flex flex-wrap items-center gap-1"
+      className="flex flex-wrap items-center gap-1.5"
       role="tablist"
       aria-label="Telas compartilhadas"
     >
-      <span className="mr-1 text-[11px] font-semibold text-zinc-400">Telas:</span>
+      <span className="mr-1 text-[11px] font-bold tracking-[0.08em] text-fg-faint uppercase">
+        Telas
+      </span>
       {sharers.map((item) => {
         const active = item.userId === focusedId;
         return (
@@ -208,12 +238,15 @@ function ScreenTabs({
             role="tab"
             aria-selected={active}
             onClick={() => onSelect(item.userId)}
-            className={`flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
-              active ? 'bg-emerald-600 text-white' : 'bg-zinc-700 text-zinc-200 hover:bg-zinc-600'
+            className={`flex h-7 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition duration-150 ease-out ${
+              active
+                ? 'border-transparent bg-brand text-white shadow-brand'
+                : 'border-line bg-ink-750 text-fg-soft hover:border-line-strong hover:bg-ink-700 hover:text-fg'
             }`}
           >
             <span
-              className={`h-1.5 w-1.5 rounded-full ${active ? 'bg-white' : 'bg-emerald-400'}`}
+              className={`h-1.5 w-1.5 rounded-full ${active ? 'bg-white' : 'bg-live'}`}
+              aria-hidden="true"
             />
             {item.isLocal ? 'Sua tela' : item.nickname}
           </button>
@@ -228,9 +261,10 @@ function LayoutButton({ label, onClick }: { label: string; onClick: () => void }
     <button
       type="button"
       onClick={onClick}
-      className="cursor-pointer rounded bg-zinc-700 px-2 py-1 font-medium text-white transition hover:bg-zinc-600"
+      className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-[9px] border border-line bg-ink-750 px-2.5 text-xs font-semibold text-fg-soft transition duration-150 ease-out hover:border-line-strong hover:bg-ink-700 hover:text-fg"
     >
-      {label}
+      <LayoutGrid size={14} aria-hidden="true" />
+      <span>{label}</span>
     </button>
   );
 }
@@ -269,8 +303,12 @@ function ParticipantTile({
 
   return (
     <div
-      className={`relative flex aspect-video flex-col overflow-hidden rounded-xl border bg-[#1e1f22] transition ${
-        isSpeaking ? 'border-emerald-400 ring-2 ring-emerald-400/35' : 'border-zinc-800'
+      className={`relative flex aspect-video items-center justify-center overflow-hidden rounded-2xl border transition duration-150 ease-out ${
+        participant.isCameraOn ? 'bg-ink-900' : 'bg-tile-radial'
+      } ${
+        isSpeaking
+          ? 'border-live/60 shadow-[0_0_0_1px_rgb(61_220_151/0.4),0_0_24px_rgb(61_220_151/0.18)]'
+          : 'border-line'
       }`}
     >
       {participant.isCameraOn ? (
@@ -282,73 +320,71 @@ function ParticipantTile({
           className={`h-full w-full object-cover ${participant.isLocal ? '-scale-x-100' : ''}`}
         />
       ) : (
-        <div className="flex flex-1 items-center justify-center">
-          <Avatar
-            url={avatarUrl}
-            name={participant.nickname}
-            size={compact ? 44 : 72}
-            speaking={isSpeaking}
-            animate={isSpeaking}
-          />
-        </div>
+        <Avatar
+          url={avatarUrl}
+          name={participant.nickname}
+          size={compact ? 44 : 72}
+          speaking={isSpeaking}
+          animate={isSpeaking}
+        />
       )}
 
-      {/* Barra inferior do cartão com nome, status e volume individual */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800/80 bg-[#232428]/95 px-2.5 py-1.5 text-xs">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <span
-            className={`h-2 w-2 shrink-0 rounded-full ${
-              isSpeaking ? 'bg-emerald-400' : 'bg-zinc-600'
-            }`}
-          />
-          <span className="truncate font-semibold text-zinc-100">
-            {participant.nickname}
-            {participant.isLocal ? ' (você)' : ''}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          {!participant.isLocal && (
-            <div className="flex items-center gap-1">
-              <span className="text-[10px] text-zinc-400" title="Volume da voz">
-                Voz
-              </span>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={volume}
-                onChange={(e) => setParticipantVolume(participant.userId, Number(e.target.value))}
-                className="h-1 w-14 cursor-pointer accent-emerald-500"
-              />
-              <span className="w-7 text-right font-mono text-[10px] text-zinc-300">{volume}%</span>
-            </div>
-          )}
-
+      {(participant.isScreenSharing || isDeafened || isMuted) && (
+        <div className="absolute top-2 right-2 flex flex-wrap justify-end gap-1">
           {participant.isScreenSharing && (
             <button
               type="button"
               onClick={onWatchScreen}
               title="Ver esta tela em destaque"
-              className="cursor-pointer rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300 transition hover:bg-emerald-500/35"
+              className="inline-flex h-[22px] cursor-pointer items-center gap-1 rounded-[7px] border border-nexus-400/30 bg-ink-950/65 px-2 text-[11px] font-semibold text-nexus-300 backdrop-blur-md transition duration-150 ease-out hover:bg-nexus-500/30 hover:text-white"
             >
-              Ver tela
+              <MonitorUp size={12} aria-hidden="true" />
+              <span>Ver tela</span>
             </button>
           )}
           {isDeafened && (
-            <span className="rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-red-300">
-              Surdo
+            <span className="inline-flex h-[22px] items-center gap-1 rounded-[7px] border border-danger/25 bg-ink-950/65 px-2 text-[11px] font-semibold text-danger backdrop-blur-md">
+              <HeadphoneOff size={12} aria-hidden="true" />
+              <span>Surdo</span>
             </span>
           )}
-          <span
-            className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-              isMuted ? 'bg-red-500/20 text-red-300' : 'bg-emerald-500/20 text-emerald-300'
-            }`}
-          >
-            {isMuted ? 'Mutado' : 'Mic'}
-          </span>
+          {isMuted && (
+            <span className="inline-flex h-[22px] items-center gap-1 rounded-[7px] border border-danger/25 bg-ink-950/65 px-2 text-[11px] font-semibold text-danger backdrop-blur-md">
+              <MicOff size={12} aria-hidden="true" />
+              <span>Mutado</span>
+            </span>
+          )}
         </div>
-      </div>
+      )}
+
+      <span className="pointer-events-none absolute bottom-2 left-2 flex max-w-[52%] items-center gap-1.5 rounded-lg border border-white/10 bg-ink-950/60 px-2 py-1 text-xs font-semibold text-fg backdrop-blur-md">
+        {isSpeaking && <Mic size={12} className="shrink-0 text-live" aria-hidden="true" />}
+        <span className="truncate">
+          {participant.nickname}
+          {participant.isLocal ? ' (você)' : ''}
+        </span>
+      </span>
+
+      {!participant.isLocal && (
+        <label
+          className="absolute right-2 bottom-2 flex items-center gap-1.5 rounded-lg border border-white/10 bg-ink-950/65 px-2 py-1 backdrop-blur-md"
+          title={`Volume da voz de ${participant.nickname}`}
+        >
+          <Volume2 size={12} className="shrink-0 text-fg-muted" aria-hidden="true" />
+          <input
+            type="range"
+            min={0}
+            max={100}
+            value={volume}
+            aria-label={`Volume da voz de ${participant.nickname}`}
+            onChange={(e) => setParticipantVolume(participant.userId, Number(e.target.value))}
+            className="h-1 w-16 cursor-pointer accent-nexus-400"
+          />
+          <span className="w-7 text-right text-[10px] font-medium text-fg-soft tabular-nums">
+            {volume}%
+          </span>
+        </label>
+      )}
     </div>
   );
 }
@@ -397,7 +433,7 @@ export function VideoGrid({ serverId }: VideoGridProps) {
   );
 
   const gridColsClass = focusedSharer
-    ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4'
+    ? 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-3'
     : voiceParticipants.length <= 1
       ? 'max-w-xl mx-auto grid-cols-1'
       : voiceParticipants.length <= 4
@@ -407,9 +443,9 @@ export function VideoGrid({ serverId }: VideoGridProps) {
   return (
     <div className="flex w-full flex-col gap-3">
       {showAll ? (
-        <div className="space-y-2">
+        <div className="space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-semibold text-zinc-300">
+            <span className="text-[11px] font-bold tracking-[0.08em] text-fg-faint uppercase tabular-nums">
               {activeSharers.length} telas compartilhadas
             </span>
             <LayoutButton label="Ver uma por vez" onClick={() => setScreenLayout('single')} />
