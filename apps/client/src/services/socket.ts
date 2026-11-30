@@ -66,9 +66,18 @@ function registerListeners(s: AppSocket): void {
   s.on('session:ready', ({ user, servers, voicePresence, friends, friendRequests }) => {
     const isReconnect = hasBeenReady;
     hasBeenReady = true;
+    // Servidor de antes da 0.7.0 não manda amigos. Sem o "?? []", o app atualizado
+    // quebra a tela inteira até quem hospeda atualizar o servidor.
     useAppStore
       .getState()
-      .setSessionReady(user, servers, voicePresence, friends, friendRequests, isReconnect);
+      .setSessionReady(
+        user,
+        servers,
+        voicePresence,
+        friends ?? [],
+        friendRequests ?? [],
+        isReconnect,
+      );
     rejoinVoiceAfterReconnect();
     // O servidor esquece a atividade quando a conexão cai: manda de novo.
     const game = useAppStore.getState().gameActivity;
