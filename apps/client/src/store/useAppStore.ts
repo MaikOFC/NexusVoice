@@ -7,6 +7,8 @@ export type ConnectionStatus = 'signedOut' | 'connecting' | 'connected' | 'recon
 export type VoiceStatus = 'idle' | 'connecting' | 'connected' | 'reconnecting';
 export type ScreenResolution = '720p' | '1080p';
 export type ScreenFps = 30 | 60;
+/** Uma tela compartilhada por vez, com abas para trocar, ou todas lado a lado. */
+export type ScreenLayout = 'single' | 'all';
 
 export interface VoiceParticipantInfo {
   userId: string;
@@ -14,6 +16,8 @@ export interface VoiceParticipantInfo {
   isMuted: boolean;
   isCameraOn: boolean;
   isScreenSharing: boolean;
+  /** A transmissão de tela tem som (no Windows, só ao compartilhar a tela inteira ou uma aba). */
+  hasScreenAudio: boolean;
   isLocal: boolean;
 }
 
@@ -31,6 +35,9 @@ const AUDIO_INPUT_STORAGE_KEY = 'nexusvoice:audioInputId';
 const AUDIO_OUTPUT_STORAGE_KEY = 'nexusvoice:audioOutputId';
 const LAST_READ_KEY = 'nexusvoice:lastRead';
 const LAST_SELECTION_KEY = 'nexusvoice:lastSelection';
+const VOICE_VOLUMES_KEY = 'nexusvoice:voiceVolumes';
+const SCREEN_VOLUMES_KEY = 'nexusvoice:screenVolumes';
+const SCREEN_LAYOUT_KEY = 'nexusvoice:screenLayout';
 
 function readString(key: string): string {
   try {
@@ -148,6 +155,7 @@ export interface ProfileCardTarget {
 }
 
 export type UpdateStatus =
+  | { phase: 'waiting'; version: string }
   | { phase: 'downloading'; version: string }
   | { phase: 'installing'; version: string }
   | { phase: 'error'; message: string };
@@ -180,10 +188,16 @@ interface AppState {
   screenResolution: ScreenResolution;
   screenFps: ScreenFps;
   focusedScreenUserId: string | null;
+  /** A pessoa escolheu essa tela na mão: o app não troca sozinho para outra. */
+  screenFocusManual: boolean;
+  screenLayout: ScreenLayout;
   voiceError: string | null;
   voiceParticipants: VoiceParticipantInfo[];
   speakingUserIds: string[];
+  /** Volume da voz de cada pessoa (0 a 100), guardado entre uma chamada e outra. */
   participantVolumes: Record<string, number>;
+  /** Volume do som da tela que cada pessoa compartilha (0 a 100). */
+  screenAudioVolumes: Record<string, number>;
   audioInputDevices: AudioDeviceOption[];
   audioOutputDevices: AudioDeviceOption[];
   selectedAudioInputId: string;
@@ -241,9 +255,11 @@ interface AppState {
   setCameraOn: (enabled: boolean) => void;
   setScreenSharing: (enabled: boolean) => void;
   setScreenQuality: (resolution: ScreenResolution, fps: ScreenFps) => void;
-  setFocusedScreenUserId: (userId: string | null) => void;
+  setFocusedScreenUserId: (userId: string | null, manual?: boolean) => void;
+  setScreenLayout: (layout: ScreenLayout) => void;
   setSpeakingUserIds: (userIds: string[]) => void;
   setParticipantVolume: (userId: string, volume: number) => void;
+  setScreenAudioVolume: (userId: string, volume: number) => void;
   setAudioDevices: (inputs: AudioDeviceOption[], outputs: AudioDeviceOption[]) => void;
   setSelectedAudioInputId: (deviceId: string) => void;
   setSelectedAudioOutputId: (deviceId: string) => void;
@@ -285,9 +301,18 @@ const emptyVoiceState = {
   isCameraOn: false,
   isScreenSharing: false,
   focusedScreenUserId: null,
+  screenFocusManual: false,
   voiceParticipants: [],
   speakingUserIds: [],
 };
+
+function readScreenLayout(): ScreenLayout {
+  try {
+    return localStorage.getItem(SCREEN_LAYOUT_KEY) === 'all' ? 'all' : 'single';
+  } catch {
+    return 'single';
+  }
+}
 
 export const useAppStore = create<AppState>((set) => ({
   me: null,
@@ -301,8 +326,10 @@ export const useAppStore = create<AppState>((set) => ({
   ...emptyVoiceState,
   screenResolution: '720p',
   screenFps: 30,
+  screenLayout: readScreenLayout(),
   voiceError: null,
-  participantVolumes: {},
+  participantVolumes: readStoredJson<Record<string, number>>(VOICE_VOLUMES_KEY, {}),
+  screenAudioVolumes: readStoredJson<Record<string, number>>(SCREEN_VOLUMES_KEY, {}),
   audioInputDevices: [],
   audioOutputDevices: [],
   selectedAudioInputId: getSavedAudioInputId(),
@@ -562,10 +589,29 @@ export const useAppStore = create<AppState>((set) => ({
   setCameraOn: (enabled) => set({ isCameraOn: enabled }),
   setScreenSharing: (enabled) => set({ isScreenSharing: enabled }),
   setScreenQuality: (screenResolution, screenFps) => set({ screenResolution, screenFps }),
-  setFocusedScreenUserId: (focusedScreenUserId) => set({ focusedScreenUserId }),
+  setFocusedScreenUserId: (focusedScreenUserId, manual = false) =>
+    set({ focusedScreenUserId, screenFocusManual: focusedScreenUserId !== null && manual }),
+  setScreenLayout: (screenLayout) => {
+    try {
+      localStorage.setItem(SCREEN_LAYOUT_KEY, screenLayout);
+    } catch {
+      // Ignora: vale só nesta sessão.
+    }
+    set({ screenLayout });
+  },
   setSpeakingUserIds: (userIds) => set({ speakingUserIds: userIds }),
   setParticipantVolume: (userId, volume) =>
-    set((state) => ({ participantVolumes: { ...state.participantVolumes, [userId]: volume } })),
+    set((state) => {
+      const participantVolumes = { ...state.participantVolumes, [userId]: volume };
+      writeStoredJson(VOICE_VOLUMES_KEY, participantVolumes);
+      return { participantVolumes };
+    }),
+  setScreenAudioVolume: (userId, volume) =>
+    set((state) => {
+      const screenAudioVolumes = { ...state.screenAudioVolumes, [userId]: volume };
+      writeStoredJson(SCREEN_VOLUMES_KEY, screenAudioVolumes);
+      return { screenAudioVolumes };
+    }),
   setAudioDevices: (inputs, outputs) =>
     set({ audioInputDevices: inputs, audioOutputDevices: outputs }),
   setSelectedAudioInputId: (deviceId) => set({ selectedAudioInputId: deviceId }),

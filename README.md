@@ -85,5 +85,10 @@ Tem dois jeitos:
 
 A cada pull request, o GitHub roda o typecheck, a formatação, o build do
 cliente e a compilação do app de desktop (`.github/workflows/ci.yml`).
-Criar uma tag `v0.2.0`, por exemplo, gera o instalador e publica numa
-release (`.github/workflows/release.yml`). O app avisa quando sai versão nova.
+
+As releases são assinadas para a atualização automática do app. Quem tem a
+chave de assinatura sobe a versão em `apps/client/package.json`, envia a tag
+(`v0.6.0`, por exemplo) e roda `scripts/publicar-app.ps1`, que gera o
+instalador, a assinatura e o `latest.json` para anexar na release. O passo a
+passo está em [docs/SERVIDOR-NA-NUVEM.md](docs/SERVIDOR-NA-NUVEM.md), em
+"Atualizar o app de desktop".
