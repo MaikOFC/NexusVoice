@@ -15,11 +15,15 @@ import rnnoiseWorkletUrl from '@sapphi-red/web-noise-suppressor/rnnoiseWorklet.j
 import noiseGateWorkletUrl from '@sapphi-red/web-noise-suppressor/noiseGateWorklet.js?url';
 import rnnoiseWasmUrl from '@sapphi-red/web-noise-suppressor/rnnoise.wasm?url';
 import rnnoiseSimdWasmUrl from '@sapphi-red/web-noise-suppressor/rnnoise_simd.wasm?url';
+import deepFilterWorkletUrl from '@lofcz/deepfilternet-web/worklet?url';
+import deepFilterWasmUrl from '@lofcz/deepfilternet-web/df_bg.wasm?url';
 import type { AudioProcessorOptions, Track, TrackProcessor } from 'livekit-client';
 import { getSettings } from '../store/useSettings';
 
 let rnnoiseBinary: Promise<ArrayBuffer> | null = null;
+let deepFilterWasmModule: Promise<WebAssembly.Module> | null = null;
 const loadedContexts = new WeakSet<BaseAudioContext>();
+const loadedDeepFilterContexts = new WeakSet<BaseAudioContext>();
 
 function getRnnoiseBinary(): Promise<ArrayBuffer> {
   rnnoiseBinary ??= loadRnnoise({ url: rnnoiseWasmUrl, simdUrl: rnnoiseSimdWasmUrl });
@@ -31,6 +35,28 @@ async function ensureWorklets(ctx: AudioContext): Promise<void> {
   await ctx.audioWorklet.addModule(rnnoiseWorkletUrl);
   await ctx.audioWorklet.addModule(noiseGateWorkletUrl);
   loadedContexts.add(ctx);
+}
+
+async function ensureDeepFilter(ctx: AudioContext): Promise<WebAssembly.Module> {
+  if (!loadedDeepFilterContexts.has(ctx)) {
+    await ctx.audioWorklet.addModule(deepFilterWorkletUrl);
+    loadedDeepFilterContexts.add(ctx);
+  }
+  if (!deepFilterWasmModule) {
+    deepFilterWasmModule = fetch(deepFilterWasmUrl)
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error(`DeepFilterNet WASM retornou HTTP ${response.status}`);
+        }
+        return response.arrayBuffer();
+      })
+      .then((bytes) => WebAssembly.compile(bytes))
+      .catch((error: unknown) => {
+        deepFilterWasmModule = null;
+        throw error;
+      });
+  }
+  return deepFilterWasmModule;
 }
 
 /** O RNNoise só funciona a 48 kHz, então o app usa um contexto próprio nessa taxa. */
@@ -54,6 +80,7 @@ export function readLevelDb(analyser: AnalyserNode, buffer: Float32Array<ArrayBu
 interface Graph {
   source: MediaStreamAudioSourceNode;
   rnnoise: RnnoiseWorkletNode | null;
+  deepFilter: AudioWorkletNode | null;
   gain: GainNode;
   analyser: AnalyserNode;
   gate: NoiseGateWorkletNode | null;
@@ -69,6 +96,7 @@ export async function buildVoiceGraph(ctx: AudioContext, track: MediaStreamTrack
   let last: AudioNode = source;
 
   let rnnoise: RnnoiseWorkletNode | null = null;
+  let deepFilter: AudioWorkletNode | null = null;
   if (settings.noiseSuppression === 'rnnoise') {
     try {
       rnnoise = new RnnoiseWorkletNode(ctx, {
@@ -80,6 +108,17 @@ export async function buildVoiceGraph(ctx: AudioContext, track: MediaStreamTrack
     } catch {
       rnnoise = null; // Sem RNNoise o áudio segue com a supressão do navegador.
     }
+  } else if (settings.noiseSuppression === 'deepfilternet') {
+    const wasmModule = await ensureDeepFilter(ctx);
+    deepFilter = new AudioWorkletNode(ctx, 'deepfilternet-processor', {
+      numberOfInputs: 1,
+      numberOfOutputs: 1,
+      channelCount: 1,
+      channelCountMode: 'explicit',
+      processorOptions: { wasmModule },
+    });
+    last.connect(deepFilter);
+    last = deepFilter;
   }
 
   const gain = ctx.createGain();
@@ -106,12 +145,19 @@ export async function buildVoiceGraph(ctx: AudioContext, track: MediaStreamTrack
   const destination = ctx.createMediaStreamDestination();
   last.connect(destination);
 
-  return { source, rnnoise, gain, analyser, gate, destination };
+  return { source, rnnoise, deepFilter, gain, analyser, gate, destination };
 }
 
 export function destroyVoiceGraph(graph: Graph | null): void {
   if (!graph) return;
-  for (const node of [graph.source, graph.rnnoise, graph.gain, graph.analyser, graph.gate]) {
+  for (const node of [
+    graph.source,
+    graph.rnnoise,
+    graph.deepFilter,
+    graph.gain,
+    graph.analyser,
+    graph.gate,
+  ]) {
     try {
       node?.disconnect();
     } catch {

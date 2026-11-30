@@ -9,7 +9,7 @@ export interface HotkeyBinding {
   name: string;
 }
 
-export type NoiseSuppressionMode = 'off' | 'browser' | 'rnnoise';
+export type NoiseSuppressionMode = 'off' | 'browser' | 'rnnoise' | 'deepfilternet';
 export type VoiceMode = 'voice' | 'ptt';
 export type AudioQuality = 'voice' | 'music';
 export type NotificationMode = 'mentions' | 'all' | 'off';

@@ -118,7 +118,7 @@ function formatScreenShareError(error: unknown): string {
   return 'Não foi possível iniciar o compartilhamento de tela.';
 }
 
-/** Opções do microfone conforme as configurações (supressão do navegador, eco, ganho automático). */
+/** Opções do microfone conforme as configurações (supressão, eco, ganho automático). */
 function buildCaptureOptions(): AudioCaptureOptions {
   const settings = getSettings();
   const { selectedAudioInputId } = useAppStore.getState();
@@ -126,7 +126,7 @@ function buildCaptureOptions(): AudioCaptureOptions {
   return {
     deviceId: selectedAudioInputId || undefined,
     echoCancellation: settings.echoCancellation,
-    // Com RNNoise ligado, a supressão do navegador fica desligada para não brigar com ela.
+    // O processamento escolhido no AudioWorklet não deve competir com o do navegador.
     noiseSuppression: settings.noiseSuppression === 'browser' && !music,
     autoGainControl: settings.autoGainControl && !music,
     channelCount: 1,
@@ -382,8 +382,14 @@ async function attachProcessor(room: Room): Promise<void> {
     const processor = new VoiceProcessor();
     await track.setProcessor(processor);
     activeProcessor = processor;
-  } catch {
-    activeProcessor = null; // Sem processador o microfone funciona do jeito normal do navegador.
+  } catch (error) {
+    activeProcessor = null;
+    const mode = getSettings().noiseSuppression;
+    const processorName = mode === 'deepfilternet' ? 'DeepFilterNet' : 'processamento de áudio';
+    const detail = error instanceof Error ? ` (${error.message})` : '';
+    useAppStore
+      .getState()
+      .setVoiceError(`Não foi possível iniciar ${processorName}; o microfone seguirá sem esse processamento.${detail}`);
   }
 }
 

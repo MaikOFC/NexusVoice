@@ -264,6 +264,13 @@ export function VoiceSettings() {
           value={settings.noiseSuppression}
           onChange={(v) => change({ noiseSuppression: v }, true)}
           options={[
+            { value: 'off', label: 'Nenhum', description: 'Não aplica supressão de ruído.' },
+            {
+              value: 'deepfilternet',
+              label: 'DeepFilterNet',
+              description:
+                'Supressão neural de alta qualidade. O primeiro uso baixa o modelo WASM e pode demorar.',
+            },
             {
               value: 'rnnoise',
               label: 'Forte (RNNoise)',
@@ -272,10 +279,9 @@ export function VoiceSettings() {
             },
             {
               value: 'browser',
-              label: 'Padrão',
-              description: 'A supressão que já vem no navegador.',
+              label: 'Padrão do navegador',
+              description: 'Usa a supressão de ruído integrada ao navegador.',
             },
-            { value: 'off', label: 'Desligada' },
           ]}
         />
         <Toggle
