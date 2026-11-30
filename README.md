@@ -8,6 +8,25 @@ Discord. Roda no Windows como app de desktop (Tauri) e também no navegador.
 - Voz e vídeo: LiveKit
 - App de desktop: Tauri 2 (`apps/client/src-tauri`)
 
+## Checklist da atualização 0.7.0
+
+### Concluído
+
+- [x] Implementações e versão `0.7.0` enviadas para `main` no commit
+  [`8caa20e`](https://github.com/MaikOFC/NexusVoice/commit/8caa20e854dcc0ce2a067ad3f5763c45a8e2bd38).
+- [x] Typecheck, formatação, build do cliente e verificação do app desktop
+  aprovados na [CI do GitHub](https://github.com/MaikOFC/NexusVoice/actions/runs/46410520718).
+
+### Pendente
+
+- [ ] No computador que tem a chave original, gerar o instalador assinado e o
+  `latest.json` executando `powershell -ExecutionPolicy Bypass -File scripts\publicar-app.ps1`.
+- [ ] Criar a Release `v0.7.0` no GitHub e anexar os três arquivos indicados
+  pelo script: instalador `.exe`, assinatura `.sig` e `latest.json`.
+- [ ] Atualizar o servidor hospedado por SSH com
+  `sudo bash /opt/nexusvoice/scripts/servidor/atualizar.sh`.
+- [ ] Verificar o site, login e conexão de voz após a atualização do servidor.
+
 ## Rodar em desenvolvimento
 
 ```powershell
