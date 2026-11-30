@@ -83,6 +83,7 @@ db.exec(`
     id TEXT PRIMARY KEY,
     uploader_id TEXT NOT NULL,
     message_id TEXT REFERENCES messages(id) ON DELETE CASCADE,
+    direct_message_id TEXT,
     stored_name TEXT NOT NULL,
     file_name TEXT NOT NULL,
     mime_type TEXT NOT NULL,
@@ -101,6 +102,37 @@ db.exec(`
 
   CREATE INDEX IF NOT EXISTS idx_attachments_message
     ON attachments(message_id);
+
+  CREATE TABLE IF NOT EXISTS friendships (
+    user_low TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    user_high TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    requested_by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    status TEXT NOT NULL CHECK (status IN ('pending', 'accepted')),
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (user_low, user_high),
+    CHECK (user_low < user_high)
+  );
+
+  CREATE TABLE IF NOT EXISTS direct_conversations (
+    id TEXT PRIMARY KEY,
+    user_low TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    user_high TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL,
+    UNIQUE (user_low, user_high),
+    CHECK (user_low < user_high)
+  );
+
+  CREATE TABLE IF NOT EXISTS direct_messages (
+    id TEXT PRIMARY KEY,
+    conversation_id TEXT NOT NULL REFERENCES direct_conversations(id) ON DELETE CASCADE,
+    author_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    author_nickname TEXT NOT NULL,
+    content TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_direct_messages_conversation
+    ON direct_messages(conversation_id, created_at);
 `);
 
 /** Adiciona uma coluna só se ela ainda não existir (bancos criados antes desta versão). */
@@ -118,5 +150,10 @@ addColumnIfMissing('messages', 'edited_at', 'TEXT');
 addColumnIfMissing('messages', 'mentions', "TEXT NOT NULL DEFAULT '[]'");
 addColumnIfMissing('messages', 'link_previews', "TEXT NOT NULL DEFAULT '[]'");
 addColumnIfMissing('servers', 'cover_file', 'TEXT');
+addColumnIfMissing('attachments', 'direct_message_id', 'TEXT');
+db.exec(`
+  CREATE INDEX IF NOT EXISTS idx_attachments_direct_message
+    ON attachments(direct_message_id);
+`);
 
 export { dbPath };

@@ -215,6 +215,10 @@ Cada amigo:
    código clicando no nome dele, no alto da lista de canais, e tem um botão
    **Copiar** ali.
 
+Para conversar em particular, abra **Mensagens**, pesquise pelo nome de usuário
+da pessoa e envie um pedido de amizade. Quando ela aceitar, vocês poderão trocar
+mensagens, imagens e GIFs sem entrar em um servidor.
+
 Quem não quiser instalar pode usar pelo navegador em
 `https://seugrupo.duckdns.org`, mas os atalhos globais (push-to-talk com o
 jogo em foco), o ícone perto do relógio e o "Jogando X" só existem no app.

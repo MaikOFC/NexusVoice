@@ -168,7 +168,7 @@ export function claimAttachments(
 ): number {
   const stmt = db.prepare(
     `UPDATE attachments SET message_id = ?
-     WHERE id = ? AND uploader_id = ? AND message_id IS NULL`,
+     WHERE id = ? AND uploader_id = ? AND message_id IS NULL AND direct_message_id IS NULL`,
   );
   let claimed = 0;
   for (const id of attachmentIds) {
@@ -183,7 +183,8 @@ export function countClaimableAttachments(uploaderId: string, attachmentIds: str
   const row = db
     .prepare(
       `SELECT COUNT(*) AS total FROM attachments
-       WHERE uploader_id = ? AND message_id IS NULL AND id IN (${placeholders})`,
+       WHERE uploader_id = ? AND message_id IS NULL AND direct_message_id IS NULL
+         AND id IN (${placeholders})`,
     )
     .get(uploaderId, ...attachmentIds) as { total: number };
   return row.total;
@@ -210,7 +211,10 @@ export function collectAttachmentFiles(
 export async function cleanupOrphanAttachments(): Promise<void> {
   const cutoff = new Date(Date.now() - 60 * 60 * 1000).toISOString();
   const rows = db
-    .prepare('SELECT id, stored_name FROM attachments WHERE message_id IS NULL AND created_at < ?')
+    .prepare(
+      `SELECT id, stored_name FROM attachments
+       WHERE message_id IS NULL AND direct_message_id IS NULL AND created_at < ?`,
+    )
     .all(cutoff) as Array<{ id: string; stored_name: string }>;
   for (const row of rows) {
     db.prepare('DELETE FROM attachments WHERE id = ?').run(row.id);

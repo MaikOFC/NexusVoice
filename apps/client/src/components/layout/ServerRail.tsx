@@ -1,4 +1,4 @@
-import { Plus, Search } from 'lucide-react';
+import { MessageCircle, Plus, Search } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
 import { getInitials } from '../Avatar';
 import { Logo } from '../Logo';
@@ -6,15 +6,27 @@ import { Logo } from '../Logo';
 export function ServerRail({
   onAddServer,
   onDiscoverServers,
+  onOpenDirectMessages,
+  onSelectServer,
+  directMessagesActive,
 }: {
   onAddServer: () => void;
   onDiscoverServers: () => void;
+  onOpenDirectMessages: () => void;
+  onSelectServer: () => void;
+  directMessagesActive: boolean;
 }) {
   const servers = useAppStore((s) => s.servers);
   const activeServerId = useAppStore((s) => s.activeServerId);
   const selectServer = useAppStore((s) => s.selectServer);
   const unread = useAppStore((s) => s.unreadChannels);
   const mentions = useAppStore((s) => s.mentionCounts);
+  const friends = useAppStore((s) => s.friends);
+  const friendRequests = useAppStore((s) => s.friendRequests);
+  const hasDirectUnread = friends.some((friend) => unread[friend.conversationId]);
+  const incomingRequests = friendRequests.filter(
+    (request) => request.direction === 'incoming',
+  ).length;
 
   return (
     <aside
@@ -24,6 +36,27 @@ export function ServerRail({
       <div title="NexusVoice" className="shrink-0">
         <Logo size={40} />
       </div>
+
+      <div className="h-0.5 w-7 shrink-0 rounded-full bg-line-strong" />
+
+      <button
+        type="button"
+        title="Mensagens diretas"
+        aria-label="Mensagens diretas"
+        onClick={onOpenDirectMessages}
+        className={`relative flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[14px] border transition duration-150 ease-out ${
+          directMessagesActive
+            ? 'border-transparent bg-ink-750 text-white shadow-[0_0_0_2px_var(--color-nexus-400),0_0_18px_rgb(143_125_255/0.35)]'
+            : 'border-line bg-ink-800 text-fg-soft hover:border-line-strong hover:bg-ink-700 hover:text-fg'
+        }`}
+      >
+        <MessageCircle size={18} aria-hidden="true" />
+        {(hasDirectUnread || incomingRequests > 0) && (
+          <span className="absolute -right-1.5 -bottom-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-[3px] border-ink-950 bg-danger px-1 text-[10px] font-extrabold leading-none text-white">
+            {incomingRequests > 0 ? Math.min(incomingRequests, 9) : '•'}
+          </span>
+        )}
+      </button>
 
       <div className="h-0.5 w-7 shrink-0 rounded-full bg-line-strong" />
 
@@ -40,7 +73,7 @@ export function ServerRail({
       <div className="h-0.5 w-7 shrink-0 rounded-full bg-line-strong" />
 
       {servers.map((server) => {
-        const isActive = server.id === activeServerId;
+        const isActive = !directMessagesActive && server.id === activeServerId;
         const channelIds = server.channels.map((c) => c.id);
         const hasUnread = channelIds.some((id) => unread[id]);
         const mentionTotal = channelIds.reduce((sum, id) => sum + (mentions[id] ?? 0), 0);
@@ -54,7 +87,10 @@ export function ServerRail({
             <button
               type="button"
               title={server.name}
-              onClick={() => selectServer(server.id)}
+              onClick={() => {
+                selectServer(server.id);
+                onSelectServer();
+              }}
               className={`relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-[14px] border text-[13px] font-bold transition duration-150 ease-out active:scale-[0.96] ${
                 isActive
                   ? 'border-transparent bg-ink-750 text-white shadow-[0_0_0_2px_var(--color-nexus-400),0_0_18px_rgb(143_125_255/0.35)]'

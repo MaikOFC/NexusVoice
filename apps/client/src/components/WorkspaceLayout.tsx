@@ -4,6 +4,7 @@ import { Hash, Users, Volume2, WifiOff, X } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { ChannelModal } from './ChannelModal';
 import { ChatPanel } from './ChatPanel';
+import { DirectMessages } from './DirectMessages';
 import { ChannelSidebar } from './layout/ChannelSidebar';
 import { MemberList } from './layout/MemberList';
 import { ServerRail } from './layout/ServerRail';
@@ -69,6 +70,7 @@ export function WorkspaceLayout() {
   const [serverModalMode, setServerModalMode] = useState<'create' | 'join' | null>(null);
   const [serverDiscoveryOpen, setServerDiscoveryOpen] = useState(false);
   const [channelModalType, setChannelModalType] = useState<ChannelType | null>(null);
+  const [directMessagesOpen, setDirectMessagesOpen] = useState(false);
 
   const activeServer = servers.find((s) => s.id === activeServerId) ?? null;
   const activeChannel = activeServer?.channels.find((c) => c.id === activeChannelId) ?? null;
@@ -79,13 +81,26 @@ export function WorkspaceLayout() {
       <TopBanners />
       <div className="flex min-h-0 flex-1 gap-2 p-2">
         <ServerRail
-          onAddServer={() => setServerModalMode('create')}
-          onDiscoverServers={() => setServerDiscoveryOpen(true)}
+          onAddServer={() => {
+            setDirectMessagesOpen(false);
+            setServerModalMode('create');
+          }}
+          onDiscoverServers={() => {
+            setDirectMessagesOpen(false);
+            setServerDiscoveryOpen(true);
+          }}
+          onOpenDirectMessages={() => setDirectMessagesOpen(true)}
+          onSelectServer={() => setDirectMessagesOpen(false)}
+          directMessagesActive={directMessagesOpen}
         />
-        <ChannelSidebar server={activeServer} onCreateChannel={setChannelModalType} />
+        {!directMessagesOpen && (
+          <ChannelSidebar server={activeServer} onCreateChannel={setChannelModalType} />
+        )}
 
         <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line bg-ink-800 shadow-panel">
-          {activeServer ? (
+          {directMessagesOpen ? (
+            <DirectMessages />
+          ) : activeServer ? (
             <>
               <header className="flex h-[52px] shrink-0 items-center justify-between gap-3 border-b border-line px-4">
                 <div className="flex min-w-0 items-center gap-2 text-[15px] font-bold tracking-[-0.01em] text-fg">
@@ -127,7 +142,7 @@ export function WorkspaceLayout() {
           )}
         </main>
 
-        {activeServer && <MemberList server={activeServer} />}
+        {activeServer && !directMessagesOpen && <MemberList server={activeServer} />}
       </div>
 
       {serverModalMode && (

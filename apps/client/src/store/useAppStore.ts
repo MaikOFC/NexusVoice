@@ -1,5 +1,12 @@
 import { create } from 'zustand';
-import type { ChatMessage, PublicUser, ServerDetails, VoicePresenceUser } from '@nexusvoice/shared';
+import type {
+  ChatMessage,
+  FriendContact,
+  FriendRequest,
+  PublicUser,
+  ServerDetails,
+  VoicePresenceUser,
+} from '@nexusvoice/shared';
 import { readStoredJson, writeStoredJson } from '../lib/config';
 
 export type ConnectionStatus = 'signedOut' | 'connecting' | 'connected' | 'reconnecting';
@@ -167,6 +174,9 @@ interface AppState {
   servers: ServerDetails[];
   activeServerId: string | null;
   activeChannelId: string | null;
+  activeDmId: string | null;
+  friends: FriendContact[];
+  friendRequests: FriendRequest[];
   messagesByChannel: Record<string, ChatMessage[]>;
   hasMoreByChannel: Record<string, boolean>;
   loadedChannels: Record<string, boolean>;
@@ -215,8 +225,12 @@ interface AppState {
     user: PublicUser,
     servers: ServerDetails[],
     voicePresence: VoicePresenceUser[],
+    friends: FriendContact[],
+    friendRequests: FriendRequest[],
     isReconnect: boolean,
   ) => void;
+  setFriends: (friends: FriendContact[], friendRequests: FriendRequest[]) => void;
+  selectDirectConversation: (conversationId: string | null) => void;
   setMe: (user: PublicUser) => void;
   setSignedOut: (message?: string | null) => void;
   upsertServer: (server: ServerDetails, select?: boolean) => void;
@@ -320,6 +334,9 @@ export const useAppStore = create<AppState>((set) => ({
   errorMessage: null,
   activeServerId: savedSelection.serverId,
   activeChannelId: savedSelection.channelId,
+  activeDmId: null,
+  friends: [],
+  friendRequests: [],
   ...emptyChatState,
   windowFocused: typeof document === 'undefined' ? true : document.hasFocus(),
 
@@ -346,7 +363,7 @@ export const useAppStore = create<AppState>((set) => ({
     set((state) =>
       state.me ? { connectionStatus: 'reconnecting' } : { connectionStatus: 'connecting' },
     ),
-  setSessionReady: (user, servers, voicePresence, isReconnect) =>
+  setSessionReady: (user, servers, voicePresence, friends, friendRequests, isReconnect) =>
     set((state) => {
       const selection = resolveSelection(servers, state.activeServerId, state.activeChannelId);
       return {
@@ -355,6 +372,8 @@ export const useAppStore = create<AppState>((set) => ({
         errorMessage: null,
         servers,
         voicePresenceByServer: groupPresenceByServer(voicePresence),
+        friends,
+        friendRequests,
         unreadChannels: computeUnread(servers, selection.activeChannelId),
         // Depois de uma queda, o histórico em memória pode ter buracos: recarrega ao abrir.
         ...(isReconnect ? { messagesByChannel: {}, hasMoreByChannel: {}, loadedChannels: {} } : {}),
@@ -362,12 +381,30 @@ export const useAppStore = create<AppState>((set) => ({
       };
     }),
   setMe: (user) => set({ me: user }),
+  setFriends: (friends, friendRequests) =>
+    set((state) => ({
+      friends,
+      friendRequests,
+      ...(state.activeDmId && !friends.some((friend) => friend.conversationId === state.activeDmId)
+        ? { activeDmId: null }
+        : {}),
+    })),
+  selectDirectConversation: (conversationId) =>
+    set((state) => {
+      if (conversationId) markChannelReadStorage(conversationId);
+      const unreadChannels = { ...state.unreadChannels };
+      delete unreadChannels[conversationId ?? ''];
+      return { activeDmId: conversationId, unreadChannels };
+    }),
   setSignedOut: (message = null) =>
     set({
       me: null,
       connectionStatus: 'signedOut',
       errorMessage: message,
       ...emptyChatState,
+      activeDmId: null,
+      friends: [],
+      friendRequests: [],
       ...emptyVoiceState,
       voicePresenceByServer: {},
       profileCard: null,
@@ -400,7 +437,11 @@ export const useAppStore = create<AppState>((set) => ({
       delete nextPresence[serverId];
       return { servers: nextServers, voicePresenceByServer: nextPresence, ...selection };
     }),
-  selectServer: (serverId) => set((state) => resolveSelection(state.servers, serverId, null)),
+  selectServer: (serverId) =>
+    set((state) => ({
+      ...resolveSelection(state.servers, serverId, null),
+      activeDmId: null,
+    })),
   selectChannel: (channelId) =>
     set((state) => {
       const selection = resolveSelection(state.servers, state.activeServerId, channelId);
@@ -440,7 +481,9 @@ export const useAppStore = create<AppState>((set) => ({
     set((state) => {
       const existing = state.messagesByChannel[message.channelId];
       const isMine = message.authorId === state.me?.id;
-      const isViewing = state.activeChannelId === message.channelId && state.windowFocused;
+      const isViewing =
+        (state.activeChannelId === message.channelId || state.activeDmId === message.channelId) &&
+        state.windowFocused;
       const patch: Partial<AppState> = {};
 
       // Só junta na lista se o canal já foi carregado; senão o histórico completo vem ao abrir.

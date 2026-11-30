@@ -83,6 +83,15 @@ export interface ServerDetails {
   members: ServerMember[];
 }
 
+export interface FriendContact extends PublicUser {
+  conversationId: string;
+}
+
+export interface FriendRequest {
+  user: PublicUser;
+  direction: 'incoming' | 'outgoing';
+}
+
 export interface DiscoverableServer {
   id: string;
   name: string;
@@ -169,12 +178,16 @@ export interface ServerToClientEvents {
     user: PublicUser;
     servers: ServerDetails[];
     voicePresence: VoicePresenceUser[];
+    friends: FriendContact[];
+    friendRequests: FriendRequest[];
   }) => void;
+  'friends:updated': (payload: { friends: FriendContact[]; requests: FriendRequest[] }) => void;
   /** O próprio perfil mudou (por exemplo, em outra janela). */
   'session:user': (payload: { user: PublicUser }) => void;
   'server:updated': (payload: { server: ServerDetails }) => void;
   'server:deleted': (payload: { serverId: string }) => void;
   'message:new': (payload: { message: ChatMessage }) => void;
+  'dm:new': (payload: { message: ChatMessage }) => void;
   'message:updated': (payload: { message: ChatMessage }) => void;
   'message:deleted': (payload: { serverId: string; channelId: string; messageId: string }) => void;
   'typing:update': (payload: {
@@ -237,6 +250,23 @@ export interface ClientToServerEvents {
     ack?: (result: ActionResult<ChatMessage>) => void,
   ) => void;
   'message:delete': (payload: { messageId: string }, ack?: (result: ActionResult) => void) => void;
+  'friend:search': (
+    payload: { query: string },
+    ack?: (result: ActionResult<PublicUser[]>) => void,
+  ) => void;
+  'friend:request': (payload: { username: string }, ack?: (result: ActionResult) => void) => void;
+  'friend:respond': (
+    payload: { userId: string; accept: boolean },
+    ack?: (result: ActionResult) => void,
+  ) => void;
+  'dm:list': (
+    payload: { conversationId: string; before?: string; limit?: number },
+    ack?: (result: ActionResult<MessageHistoryResult>) => void,
+  ) => void;
+  'dm:send': (
+    payload: { conversationId: string; content: string; attachmentIds?: string[] },
+    ack?: (result: ActionResult<ChatMessage>) => void,
+  ) => void;
   'typing:start': (payload: { channelId: string }) => void;
   'presence:join_voice': (
     payload: { channelId: string; isMuted: boolean; isDeafened: boolean },

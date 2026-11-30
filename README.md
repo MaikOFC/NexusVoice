@@ -1,7 +1,8 @@
 # NexusVoice
 
-App leve de texto, voz, câmera e tela para um grupo de amigos, no estilo do
-Discord. Roda no Windows como app de desktop (Tauri) e também no navegador.
+App de texto, voz, câmera e tela para um grupo de amigos, no estilo do Discord.
+Inclui mensagens privadas entre amigos, com envio de imagens e GIFs. Roda no
+Windows como app de desktop (Tauri) e também no navegador.
 
 - Servidor: Fastify, Socket.IO e SQLite (`apps/server`)
 - Cliente: React, Vite, Tailwind e Zustand (`apps/client`)

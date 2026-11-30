@@ -34,6 +34,15 @@ import {
   saveLinkPreviews,
 } from './chat.js';
 import { db, dbPath } from './db.js';
+import {
+  clearDirectRateLimitForSocket,
+  createDirectMessage,
+  getFriendState,
+  listDirectMessages,
+  requestFriend,
+  respondFriendRequest,
+  searchUsers,
+} from './directMessages.js';
 import { buildLinkPreviews } from './linkPreview.js';
 import { createVoiceTokenForMember } from './livekit.js';
 import {
@@ -73,7 +82,7 @@ import {
   storeFile,
 } from './uploads.js';
 
-const API_VERSION = 3;
+const API_VERSION = 4;
 const PORT = Number(process.env.PORT ?? 3001);
 // Atrás do Caddy (servidor na nuvem) o certo é ouvir só em 127.0.0.1.
 const HOST = process.env.HOST?.trim() || '0.0.0.0';
@@ -249,10 +258,13 @@ io.on('connection', (socket: AppSocket) => {
 
   fastify.log.info({ socketId: socket.id, userId }, 'Conta conectada');
 
+  const friendState = getFriendState(userId);
   socket.emit('session:ready', {
     user: me,
     servers: getServersForUser(userId, memberStatus),
     voicePresence: getVoicePresenceForServers(serverIds),
+    friends: friendState.friends,
+    friendRequests: friendState.requests,
   });
 
   if (wasOffline) {
@@ -469,6 +481,103 @@ io.on('connection', (socket: AppSocket) => {
     ack?.({ ok: result.ok, error: result.error });
   });
 
+  socket.on('friend:search', (payload, ack) => {
+    if (!payload || typeof payload.query !== 'string') {
+      ack?.({ ok: false, error: 'Pesquisa inválida.' });
+      return;
+    }
+    ack?.(searchUsers(userId, payload.query));
+  });
+
+  socket.on('friend:request', (payload, ack) => {
+    if (!payload || typeof payload.username !== 'string') {
+      ack?.({ ok: false, error: 'Nome de usuário inválido.' });
+      return;
+    }
+    const result = requestFriend(userId, payload.username);
+    if (result.ok) {
+      const target = db
+        .prepare('SELECT id FROM users WHERE username = ? COLLATE NOCASE')
+        .get(payload.username.trim()) as { id: string } | undefined;
+      if (target) {
+        for (const recipientId of new Set([userId, target.id])) {
+          const state = getFriendState(recipientId);
+          io.to(userRoom(recipientId)).emit('friends:updated', {
+            friends: state.friends,
+            requests: state.requests,
+          });
+        }
+      }
+    }
+    ack?.(result);
+  });
+
+  socket.on('friend:respond', (payload, ack) => {
+    if (!payload || typeof payload.userId !== 'string' || typeof payload.accept !== 'boolean') {
+      ack?.({ ok: false, error: 'Resposta ao pedido inválida.' });
+      return;
+    }
+    const result = respondFriendRequest(userId, payload.userId, payload.accept);
+    if (result.ok) {
+      for (const recipientId of new Set([userId, payload.userId])) {
+        const state = getFriendState(recipientId);
+        io.to(userRoom(recipientId)).emit('friends:updated', {
+          friends: state.friends,
+          requests: state.requests,
+        });
+      }
+    }
+    ack?.(result);
+  });
+
+  socket.on('dm:list', (payload, ack) => {
+    if (
+      !payload ||
+      typeof payload.conversationId !== 'string' ||
+      (payload.before !== undefined && typeof payload.before !== 'string') ||
+      (payload.limit !== undefined && typeof payload.limit !== 'number')
+    ) {
+      ack?.({ ok: false, error: 'Dados inválidos para carregar a conversa.' });
+      return;
+    }
+    ack?.(listDirectMessages(payload.conversationId, userId, payload.before, payload.limit));
+  });
+
+  socket.on('dm:send', (payload, ack) => {
+    const user = currentUser(socket);
+    const attachmentIds = payload?.attachmentIds;
+    if (
+      !user ||
+      !payload ||
+      typeof payload.conversationId !== 'string' ||
+      typeof payload.content !== 'string' ||
+      (attachmentIds !== undefined &&
+        (!Array.isArray(attachmentIds) || attachmentIds.some((id) => typeof id !== 'string')))
+    ) {
+      ack?.({ ok: false, error: 'Mensagem malformada.' });
+      return;
+    }
+    const result = createDirectMessage(
+      socket.id,
+      payload.conversationId,
+      payload.content,
+      attachmentIds ?? [],
+      user.id,
+      user.displayName,
+    );
+    if (result.ok && result.data) {
+      const participants = db
+        .prepare('SELECT user_low, user_high FROM direct_conversations WHERE id = ?')
+        .get(payload.conversationId) as { user_low: string; user_high: string } | undefined;
+      if (participants) {
+        io.to(userRoom(participants.user_low))
+          .to(userRoom(participants.user_high))
+          .emit('dm:new', { message: result.data });
+      }
+    }
+    ack?.(result);
+  });
+
   socket.on('typing:start', (payload) => {
     if (!payload || typeof payload.channelId !== 'string') return;
     const now = Date.now();
@@ -547,6 +656,7 @@ io.on('connection', (socket: AppSocket) => {
 
   socket.on('disconnect', (reason) => {
     clearRateLimitForSocket(socket.id);
+    clearDirectRateLimitForSocket(socket.id);
     lastTypingBySocket.delete(socket.id);
     activityBySocket.delete(socket.id);
     const leftServerId = leaveVoicePresence(socket.id);

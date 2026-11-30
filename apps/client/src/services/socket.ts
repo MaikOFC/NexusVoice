@@ -7,7 +7,10 @@ import type {
   ChatMessage,
   ClientToServerEvents,
   DiscoverableServer,
+  FriendContact,
+  FriendRequest,
   MessageHistoryResult,
+  PublicUser,
   ServerDetails,
   ServerToClientEvents,
 } from '@nexusvoice/shared';
@@ -38,7 +41,9 @@ function handleIncomingMessage(message: ChatMessage): void {
   if (!me || message.authorId === me.id) return;
 
   const isMention = message.mentions.includes(me.id);
-  const isViewing = state.activeChannelId === message.channelId && state.windowFocused;
+  const isViewing =
+    (state.activeChannelId === message.channelId || state.activeDmId === message.channelId) &&
+    state.windowFocused;
   const mode = getSettings().notifications;
 
   if (isMention && !isViewing) {
@@ -49,16 +54,21 @@ function handleIncomingMessage(message: ChatMessage): void {
   if (shouldNotify) {
     const server = state.servers.find((s) => s.id === message.serverId);
     const channel = server?.channels.find((c) => c.id === message.channelId);
-    const where = channel ? ` em #${channel.name}` : '';
+    const isDirectMessage = state.friends.some(
+      (friend) => friend.conversationId === message.channelId,
+    );
+    const where = channel ? ` em #${channel.name}` : isDirectMessage ? '' : '';
     void showNotification(`${message.authorNickname}${where}`, describeMessage(message));
   }
 }
 
 function registerListeners(s: AppSocket): void {
-  s.on('session:ready', ({ user, servers, voicePresence }) => {
+  s.on('session:ready', ({ user, servers, voicePresence, friends, friendRequests }) => {
     const isReconnect = hasBeenReady;
     hasBeenReady = true;
-    useAppStore.getState().setSessionReady(user, servers, voicePresence, isReconnect);
+    useAppStore
+      .getState()
+      .setSessionReady(user, servers, voicePresence, friends, friendRequests, isReconnect);
     rejoinVoiceAfterReconnect();
     // O servidor esquece a atividade quando a conexão cai: manda de novo.
     const game = useAppStore.getState().gameActivity;
@@ -81,6 +91,10 @@ function registerListeners(s: AppSocket): void {
   });
 
   s.on('message:new', ({ message }) => handleIncomingMessage(message));
+  s.on('dm:new', ({ message }) => handleIncomingMessage(message));
+  s.on('friends:updated', ({ friends, requests }) =>
+    useAppStore.getState().setFriends(friends, requests),
+  );
   s.on('message:updated', ({ message }) => useAppStore.getState().updateMessage(message));
   s.on('message:deleted', ({ channelId, messageId }) =>
     useAppStore.getState().removeMessage(channelId, messageId),
@@ -311,6 +325,56 @@ export async function loadChannelMessages(
   } else {
     useAppStore.getState().setLoadingHistory(null);
   }
+  return result;
+}
+
+export async function searchUsers(query: string): Promise<ActionResult<PublicUser[]>> {
+  return emitWithAck<PublicUser[]>((s, ack) => s.emit('friend:search', { query }, ack));
+}
+
+export async function sendFriendRequest(username: string): Promise<ActionResult> {
+  return emitWithAck((s, ack) => s.emit('friend:request', { username }, ack));
+}
+
+export async function respondToFriendRequest(
+  userId: string,
+  accept: boolean,
+): Promise<ActionResult> {
+  return emitWithAck((s, ack) => s.emit('friend:respond', { userId, accept }, ack));
+}
+
+export async function loadDirectMessages(
+  conversationId: string,
+  beforeMessageId?: string,
+): Promise<ActionResult<MessageHistoryResult>> {
+  useAppStore.getState().setLoadingHistory(conversationId);
+  const result = await emitWithAck<MessageHistoryResult>((s, ack) =>
+    s.emit('dm:list', { conversationId, before: beforeMessageId, limit: 30 }, ack),
+  );
+  if (result.ok && result.data) {
+    useAppStore
+      .getState()
+      .setChannelHistory(
+        conversationId,
+        result.data.messages,
+        result.data.hasMore,
+        Boolean(beforeMessageId),
+      );
+  } else {
+    useAppStore.getState().setLoadingHistory(null);
+  }
+  return result;
+}
+
+export async function sendDirectMessage(
+  conversationId: string,
+  content: string,
+  attachmentIds?: string[],
+): Promise<ActionResult<ChatMessage>> {
+  const result = await emitWithAck<ChatMessage>((s, ack) =>
+    s.emit('dm:send', { conversationId, content, attachmentIds }, ack),
+  );
+  if (result.ok && result.data) useAppStore.getState().addMessage(result.data);
   return result;
 }
 

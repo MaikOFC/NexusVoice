@@ -77,7 +77,7 @@ export async function checkServer(baseUrl: string): Promise<ActionResult<HealthR
     if (json.app !== 'NexusVoice') {
       return { ok: false, error: 'Esse endereço não é de um servidor NexusVoice.' };
     }
-    if ((json.apiVersion ?? 1) < 3) {
+    if ((json.apiVersion ?? 1) < 4) {
       return {
         ok: false,
         error: 'O servidor está desatualizado. Peça para quem hospeda atualizar o NexusVoice.',
