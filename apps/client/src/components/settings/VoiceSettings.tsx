@@ -166,7 +166,7 @@ export function VoiceSettings() {
   }
 
   const selectClass =
-    'w-full rounded-lg border border-line bg-ink-900 px-2.5 py-2 text-sm text-fg outline-none transition duration-150 ease-out focus:border-nexus-400 focus:ring-2 focus:ring-nexus-400/20';
+    'w-full cursor-pointer rounded-lg border border-line bg-ink-900 px-3 py-2 text-sm text-fg outline-none transition duration-150 ease-out hover:border-line-strong focus:border-nexus-400 focus:ring-2 focus:ring-nexus-400/20';
 
   return (
     <div>
@@ -179,9 +179,11 @@ export function VoiceSettings() {
               onChange={(e) => void selectAudioInputDevice(e.target.value)}
               className={`${selectClass} mt-1.5`}
             >
-              <option value="">Padrão do sistema</option>
+              <option value="" className="bg-ink-900 text-fg">
+                Padrão do sistema
+              </option>
               {audioInputDevices.map((d) => (
-                <option key={d.deviceId} value={d.deviceId}>
+                <option key={d.deviceId} value={d.deviceId} className="bg-ink-900 text-fg">
                   {d.label}
                 </option>
               ))}
@@ -194,9 +196,11 @@ export function VoiceSettings() {
               onChange={(e) => void selectAudioOutputDevice(e.target.value)}
               className={`${selectClass} mt-1.5`}
             >
-              <option value="">Padrão do sistema</option>
+              <option value="" className="bg-ink-900 text-fg">
+                Padrão do sistema
+              </option>
               {audioOutputDevices.map((d) => (
-                <option key={d.deviceId} value={d.deviceId}>
+                <option key={d.deviceId} value={d.deviceId} className="bg-ink-900 text-fg">
                   {d.label}
                 </option>
               ))}

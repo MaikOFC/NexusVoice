@@ -54,7 +54,7 @@ function KeyBinder({
         <button
           type="button"
           onClick={() => void capture()}
-          className={`min-w-28 cursor-pointer rounded-lg border px-3 py-1.5 font-mono text-xs transition duration-150 ease-out ${
+          className={`inline-flex h-8 min-w-28 cursor-pointer items-center justify-center rounded-lg border px-3 font-mono text-xs leading-normal transition duration-150 ease-out ${
             capturing
               ? 'animate-pulse border-nexus-400 bg-nexus-500/15 text-nexus-300'
               : 'border-line-strong bg-ink-900 text-fg hover:border-nexus-400/50'

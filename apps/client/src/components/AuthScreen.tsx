@@ -79,10 +79,10 @@ export function AuthScreen() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-app-glow px-4 py-8">
-      <div className="w-full max-w-md rounded-2xl border border-line-strong bg-ink-850/80 p-6 shadow-pop backdrop-blur-md">
-        <div className="mb-5 flex items-center gap-3.5">
-          <Logo size={44} />
+    <div className="flex min-h-screen items-center justify-center bg-app-glow px-4 py-5">
+      <div className="w-full max-w-md rounded-2xl border border-line-strong bg-ink-850/80 p-5 shadow-pop backdrop-blur-md sm:p-6">
+        <div className="mb-4 flex items-center gap-3.5">
+          <Logo size={42} />
           <div>
             <h1 className="text-2xl font-bold tracking-[-0.02em] text-fg">NexusVoice</h1>
             <p className="text-sm text-fg-muted">
@@ -91,7 +91,7 @@ export function AuthScreen() {
           </div>
         </div>
 
-        <div className="mb-5 grid grid-cols-2 gap-1 rounded-xl border border-line bg-ink-900 p-1">
+        <div className="mb-4 grid grid-cols-2 gap-1 rounded-xl border border-line bg-ink-900 p-1">
           {(['login', 'register'] as const).map((item) => (
             <button
               key={item}
@@ -109,7 +109,7 @@ export function AuthScreen() {
           ))}
         </div>
 
-        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3">
           <div>
             <label htmlFor="username" className={labelClass}>
               Nome de usuário

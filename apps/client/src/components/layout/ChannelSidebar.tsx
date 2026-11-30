@@ -301,7 +301,7 @@ function UserPanel() {
   const inCall = voiceStatus === 'connected';
 
   return (
-    <div className="mx-2 mb-2 flex items-center gap-1 rounded-xl border border-line bg-ink-900 p-1.5">
+    <div className="mx-2 mb-2 flex items-center gap-0.5 rounded-xl border border-line bg-ink-900 p-1.5">
       <button
         type="button"
         onClick={(e) => openProfileAt(me.id, activeServerId, e)}
@@ -406,7 +406,7 @@ export function ChannelSidebar({ server, onCreateChannel }: ChannelSidebarProps)
   }
 
   return (
-    <aside className="flex w-60 shrink-0 flex-col overflow-hidden rounded-2xl border border-line bg-ink-850 shadow-panel">
+    <aside className="flex w-[248px] shrink-0 flex-col overflow-hidden rounded-2xl border border-line bg-ink-850 shadow-panel">
       {server ? (
         <>
           <ServerHeader server={server} isOwner={isOwner} />

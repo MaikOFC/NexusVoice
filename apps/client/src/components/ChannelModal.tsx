@@ -32,7 +32,11 @@ export function ChannelModal({ serverId, initialType, onClose }: ChannelModalPro
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink-950/70 px-4 backdrop-blur-sm">
-      <div className="w-full max-w-md rounded-2xl border border-line-strong bg-ink-850 p-5 shadow-pop">
+      <div
+        role="dialog"
+        aria-modal="true"
+        className="w-full max-w-md rounded-2xl border border-line-strong bg-ink-850 p-5 shadow-pop"
+      >
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-bold tracking-[-0.01em] text-fg">Criar canal</h2>
           <button

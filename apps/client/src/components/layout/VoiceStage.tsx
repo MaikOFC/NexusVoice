@@ -222,10 +222,14 @@ export function VoiceStage({ server, channel }: { server: ServerDetails; channel
             title={qualityHint}
             aria-label="Resolução da tela"
             onChange={(e) => setScreenShareQuality(e.target.value as ScreenResolution, screenFps)}
-            className="h-11 cursor-pointer rounded-[14px] border border-line bg-ink-750 px-3 text-xs font-semibold text-fg-soft outline-none transition duration-150 ease-out hover:border-line-strong hover:text-fg focus:border-nexus-400 disabled:cursor-not-allowed disabled:opacity-50"
+            className="h-11 cursor-pointer rounded-[14px] border border-line bg-ink-750 px-3 py-3 text-xs leading-[18px] font-semibold text-fg-soft outline-none transition duration-150 ease-out hover:border-line-strong hover:text-fg focus:border-nexus-400 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <option value="720p">720p (mais leve)</option>
-            <option value="1080p">1080p (Full HD)</option>
+            <option value="720p" className="bg-ink-900 text-fg">
+              720p (mais leve)
+            </option>
+            <option value="1080p" className="bg-ink-900 text-fg">
+              1080p (Full HD)
+            </option>
           </select>
 
           <select
@@ -236,10 +240,14 @@ export function VoiceStage({ server, channel }: { server: ServerDetails; channel
             onChange={(e) =>
               setScreenShareQuality(screenResolution, Number(e.target.value) as ScreenFps)
             }
-            className="h-11 cursor-pointer rounded-[14px] border border-line bg-ink-750 px-3 text-xs font-semibold text-fg-soft outline-none transition duration-150 ease-out hover:border-line-strong hover:text-fg focus:border-nexus-400 disabled:cursor-not-allowed disabled:opacity-50"
+            className="h-11 cursor-pointer rounded-[14px] border border-line bg-ink-750 px-3 py-3 text-xs leading-[18px] font-semibold text-fg-soft outline-none transition duration-150 ease-out hover:border-line-strong hover:text-fg focus:border-nexus-400 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <option value={30}>30 FPS</option>
-            <option value={60}>60 FPS</option>
+            <option value={30} className="bg-ink-900 text-fg">
+              30 FPS
+            </option>
+            <option value={60} className="bg-ink-900 text-fg">
+              60 FPS
+            </option>
           </select>
 
           <span
