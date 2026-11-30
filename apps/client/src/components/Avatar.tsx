@@ -99,6 +99,7 @@ export function Avatar({
   const fullUrl = mediaUrl(url);
   const shouldAnimate = alwaysAnimate || animate || hovered;
   const dot = Math.max(8, Math.round(size * 0.3));
+  const hue = hashHue(name);
 
   return (
     <span
@@ -112,17 +113,15 @@ export function Avatar({
           src={fullUrl}
           animate={shouldAnimate}
           alt={name}
-          className={`h-full w-full rounded-full object-cover ${
-            speaking ? 'ring-2 ring-emerald-400 ring-offset-2 ring-offset-[#2b2d31]' : ''
-          }`}
+          className={`h-full w-full rounded-full object-cover ${speaking ? 'speaking-glow' : ''}`}
         />
       ) : (
         <span
           className={`flex h-full w-full items-center justify-center rounded-full font-bold text-white ${
-            speaking ? 'ring-2 ring-emerald-400 ring-offset-2 ring-offset-[#2b2d31]' : ''
+            speaking ? 'speaking-glow' : ''
           }`}
           style={{
-            backgroundColor: `hsl(${hashHue(name)} 45% 38%)`,
+            backgroundImage: `linear-gradient(135deg, hsl(${hue} 58% 48%), hsl(${(hue + 28) % 360} 52% 38%))`,
             fontSize: Math.max(10, Math.round(size * 0.38)),
           }}
         >
@@ -131,8 +130,8 @@ export function Avatar({
       )}
       {status && (
         <span
-          className={`absolute -right-0.5 -bottom-0.5 rounded-full border-2 border-[#2b2d31] ${
-            status === 'online' ? 'bg-emerald-400' : 'bg-zinc-500'
+          className={`absolute -right-0.5 -bottom-0.5 rounded-full border-2 border-ink-850 ${
+            status === 'online' ? 'bg-live' : 'bg-fg-faint'
           }`}
           style={{ width: dot, height: dot }}
         />
@@ -159,13 +158,13 @@ export function ProfileBanner({
         className="w-full"
         style={{
           height,
-          background: `linear-gradient(135deg, hsl(${hashHue(name)} 50% 32%), #1e1f22)`,
+          background: `linear-gradient(135deg, hsl(${hashHue(name)} 55% 36%), var(--color-ink-900))`,
         }}
       />
     );
   }
   return (
-    <div className="w-full overflow-hidden bg-[#1e1f22]" style={{ height }}>
+    <div className="w-full overflow-hidden bg-ink-900" style={{ height }}>
       <StillOrAnimatedImage
         src={fullUrl}
         animate={animate}

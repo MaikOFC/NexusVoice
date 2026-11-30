@@ -1,5 +1,7 @@
 import { Component, useEffect, type ErrorInfo, type ReactNode } from 'react';
+import { AlertTriangle } from 'lucide-react';
 import { AuthScreen } from './components/AuthScreen';
+import { Logo } from './components/Logo';
 import { WorkspaceLayout } from './components/WorkspaceLayout';
 import { useAppIntegration } from './hooks/useAppIntegration';
 import { getServerUrl } from './lib/config';
@@ -24,14 +26,17 @@ class ErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryStat
   render() {
     if (this.state.errorMessage) {
       return (
-        <div className="flex min-h-screen items-center justify-center bg-[#1e1f22] p-6 text-zinc-100">
-          <div className="max-w-md rounded-xl border border-red-500/40 bg-[#2b2d31] p-6 text-center shadow-xl">
-            <h1 className="text-lg font-bold text-white">Algo deu errado na tela</h1>
-            <p className="mt-2 text-xs text-red-300">{this.state.errorMessage}</p>
+        <div className="flex min-h-screen items-center justify-center bg-app-glow p-6 text-fg">
+          <div className="w-full max-w-md rounded-2xl border border-danger/35 bg-ink-850 p-6 text-center shadow-pop">
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-danger/15 text-danger">
+              <AlertTriangle size={22} aria-hidden="true" />
+            </div>
+            <h1 className="text-lg font-bold text-fg">Algo deu errado na tela</h1>
+            <p className="mt-2 text-xs text-danger">{this.state.errorMessage}</p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="mt-4 cursor-pointer rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
+              className="mt-5 cursor-pointer rounded-[10px] bg-brand px-4 py-2 text-xs font-semibold text-white shadow-brand transition duration-150 ease-out hover:brightness-110 active:scale-[0.98]"
             >
               Recarregar NexusVoice
             </button>
@@ -47,15 +52,19 @@ class ErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryStat
 function ConnectingScreen() {
   const errorMessage = useAppStore((s) => s.errorMessage);
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#1e1f22] px-4">
+    <div className="flex min-h-screen items-center justify-center bg-app-glow px-4">
       <div className="max-w-sm text-center">
-        <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-zinc-700 border-t-emerald-500" />
-        <p className="mt-4 text-sm text-zinc-200">Conectando em {getServerUrl()}...</p>
-        {errorMessage && <p className="mt-2 text-xs text-amber-300">{errorMessage}</p>}
+        <div className="mx-auto inline-flex animate-pulse">
+          <Logo size={52} />
+        </div>
+        <p className="mt-5 text-sm text-fg-muted">
+          Conectando em <span className="font-mono text-fg-soft">{getServerUrl()}</span>...
+        </p>
+        {errorMessage && <p className="mt-2 text-xs text-warn">{errorMessage}</p>}
         <button
           type="button"
           onClick={cancelConnection}
-          className="mt-5 cursor-pointer rounded-lg bg-zinc-700 px-3 py-1.5 text-xs text-zinc-100 hover:bg-zinc-600"
+          className="mt-5 cursor-pointer rounded-[10px] border border-line bg-ink-700 px-3.5 py-2 text-xs font-medium text-fg-soft transition duration-150 ease-out hover:bg-ink-600 hover:text-fg"
         >
           Usar outra conta ou servidor
         </button>

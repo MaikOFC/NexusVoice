@@ -97,22 +97,25 @@ function MicMeter() {
   }, [hearMyself]);
 
   const open = !gateEnabled || level >= threshold;
+  const percent = dbToPercent(level);
   return (
-    <div className="rounded-lg bg-[#2b2d31] px-3 py-3">
-      <div className="relative h-3 overflow-hidden rounded-full bg-zinc-700">
+    <div className="rounded-xl border border-line bg-ink-800 px-3.5 py-3">
+      <div className="relative h-3 overflow-hidden rounded-full bg-ink-700">
         <div
-          className={`h-full transition-[width] duration-75 ${open ? 'bg-emerald-500' : 'bg-zinc-500'}`}
-          style={{ width: `${dbToPercent(level)}%` }}
+          className={`h-full w-full bg-linear-to-r from-live via-warn to-danger transition-[clip-path,opacity] duration-75 ${
+            open ? 'opacity-100' : 'opacity-35'
+          }`}
+          style={{ clipPath: `inset(0 ${100 - percent}% 0 0)` }}
         />
         {gateEnabled && (
           <div
-            className="absolute top-0 h-full w-0.5 bg-amber-300"
+            className="absolute top-0 h-full w-0.5 bg-fg shadow-[0_0_6px_rgb(238_240_247/0.75)]"
             style={{ left: `${dbToPercent(threshold)}%` }}
             title="Sensibilidade"
           />
         )}
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-zinc-400">
+      <div className="mt-2.5 flex flex-wrap items-center gap-2.5 text-xs text-fg-muted">
         {inCall ? (
           <span>Mostrando o seu microfone na chamada.</span>
         ) : (
@@ -125,21 +128,21 @@ function MicMeter() {
               {testing ? 'Parar teste' : 'Testar microfone'}
             </button>
             {testing && (
-              <label className="flex cursor-pointer items-center gap-1.5">
+              <label className="flex cursor-pointer items-center gap-1.5 text-fg-soft">
                 <input
                   type="checkbox"
                   checked={hearMyself}
                   onChange={(e) => setHearMyself(e.target.checked)}
-                  className="accent-emerald-500"
+                  className="accent-nexus-400"
                 />
                 Ouvir meu microfone (use fone)
               </label>
             )}
           </>
         )}
-        {gateEnabled && <span>A barra fica verde quando o som passa da linha amarela.</span>}
+        {gateEnabled && <span>A barra acende quando o som passa da marca de sensibilidade.</span>}
       </div>
-      {error && <p className="mt-2 text-xs text-red-300">{error}</p>}
+      {error && <p className="mt-2 text-xs text-danger">{error}</p>}
       <audio ref={audioRef} autoPlay muted className="hidden" />
     </div>
   );
@@ -163,18 +166,18 @@ export function VoiceSettings() {
   }
 
   const selectClass =
-    'w-full rounded-lg border border-zinc-700 bg-[#1e1f22] px-2 py-2 text-sm text-zinc-100 outline-none focus:border-emerald-500';
+    'w-full rounded-lg border border-line bg-ink-900 px-2.5 py-2 text-sm text-fg outline-none transition duration-150 ease-out focus:border-nexus-400 focus:ring-2 focus:ring-nexus-400/20';
 
   return (
     <div>
       <Section title="Dispositivos">
-        <div className="grid gap-2 sm:grid-cols-2">
-          <label className="text-xs text-zinc-400">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="text-xs font-medium text-fg-muted">
             Microfone
             <select
               value={selectedAudioInputId}
               onChange={(e) => void selectAudioInputDevice(e.target.value)}
-              className={`${selectClass} mt-1`}
+              className={`${selectClass} mt-1.5`}
             >
               <option value="">Padrão do sistema</option>
               {audioInputDevices.map((d) => (
@@ -184,12 +187,12 @@ export function VoiceSettings() {
               ))}
             </select>
           </label>
-          <label className="text-xs text-zinc-400">
+          <label className="text-xs font-medium text-fg-muted">
             Saída de áudio
             <select
               value={selectedAudioOutputId}
               onChange={(e) => void selectAudioOutputDevice(e.target.value)}
-              className={`${selectClass} mt-1`}
+              className={`${selectClass} mt-1.5`}
             >
               <option value="">Padrão do sistema</option>
               {audioOutputDevices.map((d) => (
@@ -339,7 +342,7 @@ export function VoiceSettings() {
             <button
               type="button"
               onClick={() => playSound('join')}
-              className={`${secondaryButtonClass} mb-2.5`}
+              className={`${secondaryButtonClass} mb-2`}
             >
               Testar
             </button>

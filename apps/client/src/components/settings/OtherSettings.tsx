@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { X } from 'lucide-react';
 import {
   cancelKeyCapture,
   captureGlobalKey,
@@ -44,19 +45,19 @@ function KeyBinder({
   }
 
   return (
-    <div className="flex items-center justify-between gap-3 rounded-lg bg-[#2b2d31] px-3 py-2.5">
+    <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-ink-800 px-3.5 py-2.5">
       <div>
-        <div className="text-sm text-zinc-100">{label}</div>
-        <div className="text-xs text-zinc-400">{description}</div>
+        <div className="text-sm font-medium text-fg">{label}</div>
+        <div className="mt-0.5 text-xs text-fg-muted">{description}</div>
       </div>
       <div className="flex shrink-0 items-center gap-2">
         <button
           type="button"
           onClick={() => void capture()}
-          className={`min-w-28 cursor-pointer rounded-md border px-3 py-1.5 font-mono text-xs ${
+          className={`min-w-28 cursor-pointer rounded-lg border px-3 py-1.5 font-mono text-xs transition duration-150 ease-out ${
             capturing
-              ? 'animate-pulse border-emerald-500 text-emerald-300'
-              : 'border-zinc-600 bg-[#1e1f22] text-zinc-100 hover:border-zinc-400'
+              ? 'animate-pulse border-nexus-400 bg-nexus-500/15 text-nexus-300'
+              : 'border-line-strong bg-ink-900 text-fg hover:border-nexus-400/50'
           }`}
         >
           {capturing ? 'Aperte a tecla...' : (value?.name ?? 'Nenhum')}
@@ -65,10 +66,11 @@ function KeyBinder({
           <button
             type="button"
             onClick={() => onChange(null)}
-            className={secondaryButtonClass}
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-line bg-ink-700 text-fg-muted transition duration-150 ease-out hover:bg-danger/15 hover:text-danger"
             title="Tirar atalho"
+            aria-label="Tirar atalho"
           >
-            ✕
+            <X size={14} aria-hidden="true" />
           </button>
         )}
       </div>
@@ -176,19 +178,19 @@ function CustomGamesEditor() {
   }
 
   return (
-    <div className="rounded-lg bg-[#2b2d31] p-3">
-      <div className="mb-2 text-sm text-zinc-100">Jogos que eu adicionei</div>
-      {games.length === 0 && <p className="mb-2 text-xs text-zinc-500">Nenhum ainda.</p>}
-      <ul className="mb-2 space-y-1">
+    <div className="rounded-xl border border-line bg-ink-800 p-3.5">
+      <div className="mb-2 text-sm font-medium text-fg">Jogos que eu adicionei</div>
+      {games.length === 0 && <p className="mb-2 text-xs text-fg-faint">Nenhum ainda.</p>}
+      <ul className="mb-2.5 space-y-1">
         {games.map((game) => (
           <li key={game.exe} className="flex items-center justify-between gap-2 text-xs">
-            <span className="truncate text-zinc-200">
-              {game.name} <span className="font-mono text-zinc-500">({game.exe})</span>
+            <span className="truncate text-fg-soft">
+              {game.name} <span className="font-mono text-fg-faint">({game.exe})</span>
             </span>
             <button
               type="button"
               onClick={() => update({ customGames: games.filter((g) => g.exe !== game.exe) })}
-              className="cursor-pointer text-zinc-400 hover:text-red-300"
+              className="cursor-pointer text-fg-muted transition duration-150 ease-out hover:text-danger"
             >
               Remover
             </button>
@@ -212,7 +214,7 @@ function CustomGamesEditor() {
           Adicionar
         </button>
       </div>
-      <p className="mt-2 text-[11px] text-zinc-500">
+      <p className="mt-2 text-[11px] text-fg-faint">
         O nome do executável aparece no Gerenciador de Tarefas, aba Detalhes.
       </p>
     </div>
@@ -237,7 +239,7 @@ export function AppSettings() {
 
   if (!isDesktop) {
     return (
-      <p className="text-sm text-zinc-400">
+      <p className="text-sm text-fg-muted">
         Estas opções só existem no app de desktop do NexusVoice (ícone na bandeja, iniciar com o
         Windows, detecção de jogos e atualizações).
       </p>
@@ -291,8 +293,11 @@ export function AppSettings() {
           onChange={(v) => settings.update({ gameDetection: v })}
         />
         {settings.gameDetection && (
-          <p className="text-xs text-zinc-400">
-            Agora: {gameActivity ?? detected ?? 'nenhum jogo detectado'}
+          <p className="text-xs text-fg-muted">
+            Agora:{' '}
+            <span className="text-fg-soft">
+              {gameActivity ?? detected ?? 'nenhum jogo detectado'}
+            </span>
           </p>
         )}
         <CustomGamesEditor />
@@ -305,8 +310,8 @@ export function AppSettings() {
           checked={settings.checkUpdates}
           onChange={(v) => settings.update({ checkUpdates: v })}
         />
-        <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
-          <span>Versão instalada: {version ?? '?'}</span>
+        <div className="flex flex-wrap items-center gap-2.5 text-xs text-fg-muted">
+          <span className="tabular-nums">Versão instalada: {version ?? '?'}</span>
           <button
             type="button"
             disabled={checking}
@@ -315,17 +320,21 @@ export function AppSettings() {
           >
             {checking ? 'Verificando...' : 'Verificar e instalar'}
           </button>
-          {checkResult && <span>{checkResult}</span>}
+          {checkResult && <span className="text-fg-soft">{checkResult}</span>}
           {updateStatus?.phase === 'waiting' && !checkResult && (
-            <span>A versão {updateStatus.version} será instalada quando você sair da chamada.</span>
+            <span className="text-fg-soft">
+              A versão {updateStatus.version} será instalada quando você sair da chamada.
+            </span>
           )}
           {updateStatus?.phase === 'downloading' && (
-            <span>Baixando a versão {updateStatus.version}...</span>
+            <span className="text-fg-soft">Baixando a versão {updateStatus.version}...</span>
           )}
           {updateStatus?.phase === 'installing' && (
-            <span>Instalando a versão {updateStatus.version}...</span>
+            <span className="text-fg-soft">Instalando a versão {updateStatus.version}...</span>
           )}
-          {updateStatus?.phase === 'error' && <span>{updateStatus.message}</span>}
+          {updateStatus?.phase === 'error' && (
+            <span className="text-danger">{updateStatus.message}</span>
+          )}
         </div>
       </Section>
     </div>
