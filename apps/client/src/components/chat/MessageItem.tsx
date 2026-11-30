@@ -8,6 +8,7 @@ import {
   type MouseEvent,
 } from 'react';
 import { LIMITS, type ChatMessage, type ServerMember } from '@nexusvoice/shared';
+import { Pencil, Reply, Trash2 } from 'lucide-react';
 import { renderMarkdown, type MarkdownContext } from '../../lib/markdown';
 import { deleteTextMessage, editTextMessage } from '../../services/socket';
 import { Avatar } from '../Avatar';
@@ -29,6 +30,7 @@ interface MessageItemProps {
   message: ChatMessage;
   compact: boolean;
   author: ServerMember | undefined;
+  replyAuthor?: ServerMember | undefined;
   myId: string;
   canDelete: boolean;
   isEditing: boolean;
@@ -44,6 +46,7 @@ function MessageItemBase({
   message,
   compact,
   author,
+  replyAuthor,
   myId,
   canDelete,
   isEditing,
@@ -119,24 +122,36 @@ function MessageItemBase({
         setHovered(false);
         setConfirmDelete(false);
       }}
-      className={`group relative rounded-md px-3 transition ${compact ? 'py-0.5' : 'mt-3 pt-1.5 pb-0.5'} ${
+      className={`group relative px-5 transition duration-150 ease-out ${
+        compact ? 'py-0.5' : 'mt-2.5 pt-1.5 pb-1'
+      } ${
         mentionsMe
-          ? 'border-l-2 border-amber-400 bg-amber-500/10 hover:bg-amber-500/15'
-          : 'hover:bg-[#2b2d31]/70'
+          ? 'bg-warn/[0.06] shadow-[inset_3px_0_0_var(--color-warn)] hover:bg-warn/[0.09]'
+          : 'hover:bg-white/[0.025]'
       }`}
     >
       {message.replyTo && (
         <button
           type="button"
           onClick={() => message.replyTo && onJumpTo(message.replyTo.id)}
-          className="mb-0.5 ml-12 flex max-w-full cursor-pointer items-center gap-1.5 truncate text-left text-xs text-zinc-400 hover:text-zinc-200"
+          className="mb-1 flex max-w-full cursor-pointer items-center gap-1.5 pl-[18px] text-left text-xs text-fg-muted transition duration-150 ease-out hover:text-fg-soft"
         >
-          <span className="text-zinc-600">╭</span>
+          <span
+            aria-hidden="true"
+            className="mt-1.5 h-[10px] w-[26px] shrink-0 rounded-tl-md border-t-2 border-l-2 border-ink-600"
+          />
           {'deleted' in message.replyTo ? (
             <span className="italic">Mensagem original apagada</span>
           ) : (
             <>
-              <span className="font-semibold text-zinc-300">@{message.replyTo.authorNickname}</span>
+              <Avatar
+                url={replyAuthor?.avatarUrl}
+                name={message.replyTo.authorNickname}
+                size={16}
+              />
+              <span className="shrink-0 font-semibold text-fg-soft">
+                {message.replyTo.authorNickname}
+              </span>
               <span className="truncate">{message.replyTo.content || 'Anexo'}</span>
             </>
           )}
@@ -146,11 +161,11 @@ function MessageItemBase({
       <div className="flex gap-3">
         <div className="w-10 shrink-0">
           {!compact ? (
-            <button type="button" onClick={openProfile} className="cursor-pointer">
+            <button type="button" onClick={openProfile} className="cursor-pointer rounded-full">
               <Avatar url={author?.avatarUrl} name={name} size={40} animate={hovered} />
             </button>
           ) : (
-            <span className="invisible block pt-1 text-right text-[10px] text-zinc-500 group-hover:visible">
+            <span className="invisible block pt-1 text-right text-[10px] text-fg-faint tabular-nums group-hover:visible">
               {formatTime(message.createdAt)}
             </span>
           )}
@@ -162,13 +177,16 @@ function MessageItemBase({
               <button
                 type="button"
                 onClick={openProfile}
-                className={`cursor-pointer text-sm font-semibold hover:underline ${
-                  isMine ? 'text-emerald-400' : 'text-white'
+                className={`cursor-pointer text-sm font-bold hover:underline ${
+                  isMine ? 'text-nexus-300' : 'text-fg'
                 }`}
               >
                 {name}
               </button>
-              <span className="text-[11px] text-zinc-500" title={formatFullDate(message.createdAt)}>
+              <span
+                className="text-[11px] text-fg-faint tabular-nums"
+                title={formatFullDate(message.createdAt)}
+              >
                 {formatTime(message.createdAt)}
               </span>
             </div>
@@ -183,20 +201,20 @@ function MessageItemBase({
                 onKeyDown={handleEditKey}
                 maxLength={LIMITS.messageMax}
                 rows={Math.min(8, Math.max(1, editDraft.split('\n').length))}
-                className="w-full resize-none rounded-lg border border-zinc-700 bg-[#1e1f22] px-2 py-1.5 text-sm text-white outline-none focus:border-emerald-500"
+                className="w-full resize-none rounded-lg border border-line bg-ink-900 px-2.5 py-2 text-sm text-fg outline-none transition duration-150 ease-out focus:border-nexus-400 focus:ring-2 focus:ring-nexus-400/20"
               />
-              <div className="mt-1 text-[11px] text-zinc-400">
+              <div className="mt-1 text-[11px] text-fg-muted">
                 Esc para cancelar · Enter para salvar
-                {editError && <span className="ml-2 text-red-300">{editError}</span>}
+                {editError && <span className="ml-2 text-danger">{editError}</span>}
               </div>
             </div>
           ) : (
             message.content && (
-              <div className="whitespace-pre-wrap break-words text-sm leading-relaxed text-zinc-200">
+              <div className="whitespace-pre-wrap break-words text-sm leading-relaxed text-fg-soft">
                 {renderMarkdown(message.content, markdown)}
                 {message.editedAt && (
                   <span
-                    className="ml-1 text-[10px] text-zinc-500"
+                    className="ml-1.5 text-[10px] text-fg-faint"
                     title={formatFullDate(message.editedAt)}
                   >
                     (editado)
@@ -213,35 +231,40 @@ function MessageItemBase({
       </div>
 
       {hovered && !isEditing && (
-        <div className="absolute -top-3 right-3 flex items-center gap-0.5 rounded-md border border-zinc-700 bg-[#2b2d31] p-0.5 shadow-lg">
+        <div className="absolute -top-3.5 right-4 flex items-center gap-0.5 rounded-[10px] border border-line-strong bg-ink-850 p-0.5 shadow-pop">
           <button
             type="button"
             title="Responder"
+            aria-label="Responder"
             onClick={() => onReply(message)}
-            className="cursor-pointer rounded px-1.5 py-0.5 text-xs text-zinc-300 hover:bg-zinc-700 hover:text-white"
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-fg-soft transition duration-150 ease-out hover:bg-ink-700 hover:text-fg"
           >
-            ↩ Responder
+            <Reply size={14} aria-hidden="true" />
           </button>
           {isMine && (
             <button
               type="button"
               title="Editar"
+              aria-label="Editar"
               onClick={() => onStartEdit(message.id)}
-              className="cursor-pointer rounded px-1.5 py-0.5 text-xs text-zinc-300 hover:bg-zinc-700 hover:text-white"
+              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-fg-soft transition duration-150 ease-out hover:bg-ink-700 hover:text-fg"
             >
-              ✎ Editar
+              <Pencil size={14} aria-hidden="true" />
             </button>
           )}
           {canDelete && (
             <button
               type="button"
               title="Apagar (Shift + clique apaga sem perguntar)"
+              aria-label={confirmDelete ? 'Apagar mesmo?' : 'Apagar'}
               onClick={(e) => void handleDelete(e.shiftKey)}
-              className={`cursor-pointer rounded px-1.5 py-0.5 text-xs ${
-                confirmDelete ? 'bg-red-600 text-white' : 'text-red-300 hover:bg-red-500/20'
+              className={`flex cursor-pointer items-center justify-center rounded-lg transition duration-150 ease-out ${
+                confirmDelete
+                  ? 'h-7 bg-danger px-2 text-xs font-semibold text-white hover:brightness-110'
+                  : 'h-7 w-7 text-danger hover:bg-danger/15'
               }`}
             >
-              {confirmDelete ? 'Apagar mesmo?' : '🗑 Apagar'}
+              {confirmDelete ? 'Apagar mesmo?' : <Trash2 size={14} aria-hidden="true" />}
             </button>
           )}
         </div>

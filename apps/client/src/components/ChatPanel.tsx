@@ -8,6 +8,7 @@ import {
   type DragEvent,
 } from 'react';
 import type { Channel, ChatMessage, ServerDetails } from '@nexusvoice/shared';
+import { Hash, Paperclip } from 'lucide-react';
 import type { MarkdownContext } from '../lib/markdown';
 import { loadChannelMessages } from '../services/socket';
 import { useAppStore } from '../store/useAppStore';
@@ -42,7 +43,20 @@ function TypingIndicator({ channelId, myId }: { channelId: string; myId: string 
   else if (names.length === 2) text = `${names[0]} e ${names[1]} estão digitando...`;
   else if (names.length > 2) text = 'Várias pessoas estão digitando...';
 
-  return <div className="h-5 truncate px-5 text-[11px] text-zinc-400">{text}</div>;
+  return (
+    <div className="flex h-[22px] items-center gap-1.5 px-5 text-[11px] text-fg-muted">
+      {text && (
+        <>
+          <span className="flex shrink-0 items-center gap-1" aria-hidden="true">
+            <i className="h-1 w-1 animate-pulse rounded-full bg-fg-muted" />
+            <i className="h-1 w-1 animate-pulse rounded-full bg-fg-muted [animation-delay:200ms]" />
+            <i className="h-1 w-1 animate-pulse rounded-full bg-fg-muted [animation-delay:400ms]" />
+          </span>
+          <span className="truncate">{text}</span>
+        </>
+      )}
+    </div>
+  );
 }
 
 interface ChatPanelProps {
@@ -145,8 +159,8 @@ export function ChatPanel({ channel, server }: ChatPanelProps) {
     const el = document.getElementById(`msg-${messageId}`);
     if (!el) return;
     el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    el.classList.add('ring-1', 'ring-emerald-500/60');
-    setTimeout(() => el.classList.remove('ring-1', 'ring-emerald-500/60'), 1600);
+    el.classList.add('ring-1', 'ring-nexus-400/70', 'bg-nexus-500/10');
+    setTimeout(() => el.classList.remove('ring-1', 'ring-nexus-400/70', 'bg-nexus-500/10'), 1600);
   }, []);
 
   const handleReply = useCallback((message: ChatMessage) => {
@@ -187,12 +201,12 @@ export function ChatPanel({ channel, server }: ChatPanelProps) {
     >
       <div ref={listRef} onScroll={handleScroll} className="flex-1 overflow-y-auto pt-4 pb-2">
         {hasMore && (
-          <div className="flex justify-center pb-2">
+          <div className="flex justify-center pb-3">
             <button
               type="button"
               disabled={isLoadingHistory}
               onClick={() => void handleLoadOlder()}
-              className="cursor-pointer rounded-md border border-zinc-700 bg-[#2b2d31] px-3 py-1 text-xs text-zinc-300 hover:bg-zinc-700 disabled:opacity-60"
+              className="cursor-pointer rounded-full border border-line bg-ink-750 px-3.5 py-1.5 text-xs font-medium text-fg-soft transition duration-150 ease-out hover:border-line-strong hover:bg-ink-700 hover:text-fg disabled:opacity-50"
             >
               {isLoadingHistory
                 ? 'Carregando mensagens antigas...'
@@ -202,17 +216,19 @@ export function ChatPanel({ channel, server }: ChatPanelProps) {
         )}
 
         {!hasMore && isLoaded && (
-          <div className="mx-4 mb-2 border-b border-zinc-800/80 pb-4">
-            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-zinc-700 text-3xl text-zinc-300">
-              #
+          <div className="mx-5 mb-3 border-b border-line pb-5">
+            <div className="flex h-14 w-14 items-center justify-center rounded-full border border-nexus-400/20 bg-linear-to-br from-nexus-500/20 via-ink-750 to-aqua-400/10 text-nexus-300 shadow-panel">
+              <Hash size={28} aria-hidden="true" />
             </div>
-            <h2 className="mt-2 text-2xl font-bold text-white">Bem-vindo a #{channel.name}!</h2>
-            <p className="text-sm text-zinc-400">Este é o começo do canal.</p>
+            <h2 className="mt-3 text-2xl font-bold tracking-[-0.02em] text-fg">
+              Bem-vindo a #{channel.name}!
+            </h2>
+            <p className="mt-1 text-sm text-fg-muted">Este é o começo do canal.</p>
           </div>
         )}
 
         {!isLoaded && (
-          <div className="py-6 text-center text-xs text-zinc-400">Carregando mensagens...</div>
+          <div className="py-8 text-center text-xs text-fg-muted">Carregando mensagens...</div>
         )}
 
         {messages.map((message, index) => {
@@ -224,20 +240,25 @@ export function ChatPanel({ channel, server }: ChatPanelProps) {
             previous?.authorId === message.authorId &&
             new Date(message.createdAt).getTime() - new Date(previous.createdAt).getTime() <
               GROUP_WINDOW_MS;
+          const replyAuthor =
+            message.replyTo && !('deleted' in message.replyTo)
+              ? membersById.get(message.replyTo.authorId)
+              : undefined;
 
           return (
             <div key={message.id}>
               {newDay && (
-                <div className="mx-4 my-3 flex items-center gap-2 text-[11px] font-semibold text-zinc-400">
-                  <span className="h-px flex-1 bg-zinc-700/70" />
-                  {formatDay(message.createdAt)}
-                  <span className="h-px flex-1 bg-zinc-700/70" />
+                <div className="my-3 flex justify-center">
+                  <span className="rounded-full border border-line bg-ink-750 px-3 py-0.5 text-[11px] font-bold text-fg-muted">
+                    {formatDay(message.createdAt)}
+                  </span>
                 </div>
               )}
               <MessageItem
                 message={message}
                 compact={compact}
                 author={membersById.get(message.authorId)}
+                replyAuthor={replyAuthor}
                 myId={myId}
                 canDelete={message.authorId === myId || isOwner}
                 isEditing={editingId === message.id}
@@ -268,8 +289,9 @@ export function ChatPanel({ channel, server }: ChatPanelProps) {
       <TypingIndicator channelId={channel.id} myId={myId} />
 
       {dragging && (
-        <div className="pointer-events-none absolute inset-2 flex items-center justify-center rounded-xl border-2 border-dashed border-emerald-500 bg-emerald-500/10 text-sm font-semibold text-emerald-200">
-          Solte para anexar em #{channel.name}
+        <div className="pointer-events-none absolute inset-2 flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-nexus-400 bg-nexus-500/10 text-sm font-semibold text-nexus-300 backdrop-blur-[2px]">
+          <Paperclip size={18} aria-hidden="true" />
+          <span>Solte para anexar em #{channel.name}</span>
         </div>
       )}
     </div>

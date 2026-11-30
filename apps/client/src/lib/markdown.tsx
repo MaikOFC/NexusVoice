@@ -41,8 +41,10 @@ function Spoiler({ children }: { children: ReactNode }) {
         if (e.key === 'Enter' || e.key === ' ') setRevealed(true);
       }}
       title={revealed ? undefined : 'Clique para mostrar o spoiler'}
-      className={`rounded px-0.5 transition ${
-        revealed ? 'bg-zinc-700/60' : 'cursor-pointer bg-zinc-600 text-transparent select-none'
+      className={`rounded px-1 transition duration-150 ease-out ${
+        revealed
+          ? 'bg-ink-700 text-fg'
+          : 'cursor-pointer bg-ink-600 text-transparent select-none hover:bg-ink-600/80'
       }`}
     >
       {children}
@@ -58,7 +60,7 @@ export function ExternalLink({ href, children }: { href: string; children: React
         event.preventDefault();
         void openExternal(href);
       }}
-      className="break-all text-sky-400 hover:underline"
+      className="break-all text-aqua-400 hover:underline"
       rel="noopener noreferrer"
     >
       {children}
@@ -102,7 +104,7 @@ function renderInline(text: string, ctx: MarkdownContext, keyPrefix: string): Re
         nodes.push(
           <code
             key={key}
-            className="rounded bg-[#1e1f22] px-1 py-0.5 font-mono text-[0.85em] text-zinc-200"
+            className="rounded border border-line bg-ink-900 px-1 py-0.5 font-mono text-[0.85em] text-[#c9d1ff]"
           >
             {match[1]}
           </code>,
@@ -125,8 +127,8 @@ function renderInline(text: string, ctx: MarkdownContext, keyPrefix: string): Re
           info ? (
             <span
               key={key}
-              className={`rounded px-1 font-medium ${
-                info.isMe ? 'bg-amber-500/25 text-amber-200' : 'bg-emerald-500/20 text-emerald-300'
+              className={`rounded px-1 font-semibold ${
+                info.isMe ? 'bg-warn/20 text-warn' : 'bg-nexus-400/20 text-nexus-300'
               }`}
             >
               @{info.displayName}
@@ -139,7 +141,7 @@ function renderInline(text: string, ctx: MarkdownContext, keyPrefix: string): Re
       }
       case 'bold':
         nodes.push(
-          <strong key={key} className="font-semibold text-white">
+          <strong key={key} className="font-semibold text-fg">
             {renderInline(match[1] ?? '', ctx, key)}
           </strong>,
         );
@@ -174,7 +176,7 @@ export function renderMarkdown(content: string, ctx: MarkdownContext): ReactNode
     nodes.push(
       <pre
         key={`b${blockIndex}`}
-        className="my-1 max-h-80 overflow-auto rounded-md border border-zinc-700/70 bg-[#1e1f22] p-2 font-mono text-xs text-zinc-200"
+        className="my-1.5 max-h-80 overflow-auto rounded-[10px] border border-line bg-ink-900 px-3 py-2.5 font-mono text-[12.5px] leading-relaxed text-[#c9d1ff]"
       >
         <code>{(match[1] ?? '').replace(/\n$/, '')}</code>
       </pre>,
