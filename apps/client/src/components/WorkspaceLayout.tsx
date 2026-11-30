@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ChannelType } from '@nexusvoice/shared';
-import { Hash, Plus, Users, Volume2, WifiOff, X } from 'lucide-react';
+import { Hash, Users, Volume2, WifiOff, X } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { ChannelModal } from './ChannelModal';
 import { ChatPanel } from './ChatPanel';
@@ -8,9 +8,9 @@ import { ChannelSidebar } from './layout/ChannelSidebar';
 import { MemberList } from './layout/MemberList';
 import { ServerRail } from './layout/ServerRail';
 import { VoiceStage } from './layout/VoiceStage';
-import { Logo } from './Logo';
 import { ProfileCard } from './ProfileCard';
 import { ServerModal } from './ServerModal';
+import { ServerDiscovery } from './ServerDiscovery';
 import { SettingsModal } from './settings/SettingsModal';
 
 function TopBanners() {
@@ -67,6 +67,7 @@ export function WorkspaceLayout() {
   const activeChannelId = useAppStore((s) => s.activeChannelId);
 
   const [serverModalMode, setServerModalMode] = useState<'create' | 'join' | null>(null);
+  const [serverDiscoveryOpen, setServerDiscoveryOpen] = useState(false);
   const [channelModalType, setChannelModalType] = useState<ChannelType | null>(null);
 
   const activeServer = servers.find((s) => s.id === activeServerId) ?? null;
@@ -77,7 +78,10 @@ export function WorkspaceLayout() {
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-app-glow text-fg">
       <TopBanners />
       <div className="flex min-h-0 flex-1 gap-2 p-2">
-        <ServerRail onAddServer={() => setServerModalMode('create')} />
+        <ServerRail
+          onAddServer={() => setServerModalMode('create')}
+          onDiscoverServers={() => setServerDiscoveryOpen(true)}
+        />
         <ChannelSidebar server={activeServer} onCreateChannel={setChannelModalType} />
 
         <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line bg-ink-800 shadow-panel">
@@ -119,37 +123,7 @@ export function WorkspaceLayout() {
               )}
             </>
           ) : (
-            <div className="flex flex-1 items-center justify-center p-6">
-              <div className="w-full max-w-md rounded-2xl border border-line-strong bg-ink-850 p-7 text-center shadow-pop">
-                <div className="mb-4 flex justify-center">
-                  <Logo size={48} />
-                </div>
-                <h1 className="text-xl font-bold tracking-[-0.01em] text-fg">
-                  Bem-vindo ao NexusVoice, {me?.displayName}!
-                </h1>
-                <p className="mt-2 text-sm text-fg-muted">
-                  Para começar, crie o seu próprio servidor ou entre em um usando um código de
-                  convite.
-                </p>
-                <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
-                  <button
-                    type="button"
-                    onClick={() => setServerModalMode('create')}
-                    className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[10px] bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-brand transition duration-150 ease-out hover:brightness-110 active:scale-[0.98]"
-                  >
-                    <Plus size={16} aria-hidden="true" />
-                    Criar servidor
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setServerModalMode('join')}
-                    className="cursor-pointer rounded-[10px] border border-line bg-ink-700 px-4 py-2.5 text-sm font-semibold text-fg transition duration-150 ease-out hover:bg-ink-600"
-                  >
-                    Entrar com convite
-                  </button>
-                </div>
-              </div>
-            </div>
+            <ServerDiscovery onCreateServer={() => setServerModalMode('create')} />
           )}
         </main>
 
@@ -158,6 +132,16 @@ export function WorkspaceLayout() {
 
       {serverModalMode && (
         <ServerModal initialMode={serverModalMode} onClose={() => setServerModalMode(null)} />
+      )}
+      {serverDiscoveryOpen && (
+        <ServerDiscovery
+          onCreateServer={() => {
+            setServerDiscoveryOpen(false);
+            setServerModalMode('create');
+          }}
+          onClose={() => setServerDiscoveryOpen(false)}
+          onJoined={() => setServerDiscoveryOpen(false)}
+        />
       )}
       {channelModalType && activeServer && (
         <ChannelModal

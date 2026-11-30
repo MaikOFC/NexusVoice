@@ -6,6 +6,7 @@ import type {
   ChannelType,
   ChatMessage,
   ClientToServerEvents,
+  DiscoverableServer,
   MessageHistoryResult,
   ServerDetails,
   ServerToClientEvents,
@@ -227,6 +228,29 @@ export async function joinServerByInvite(inviteCode: string): Promise<ActionResu
     s.emit('server:join', { inviteCode }, ack),
   );
   if (result.ok && result.data) useAppStore.getState().upsertServer(result.data, true);
+  return result;
+}
+
+export function discoverServers(query = ''): Promise<ActionResult<DiscoverableServer[]>> {
+  return emitWithAck<DiscoverableServer[]>((s, ack) => s.emit('server:discover', { query }, ack));
+}
+
+export async function joinPublicServer(serverId: string): Promise<ActionResult<ServerDetails>> {
+  const result = await emitWithAck<ServerDetails>((s, ack) =>
+    s.emit('server:join_public', { serverId }, ack),
+  );
+  if (result.ok && result.data) useAppStore.getState().upsertServer(result.data, true);
+  return result;
+}
+
+export async function renameServer(
+  serverId: string,
+  name: string,
+): Promise<ActionResult<ServerDetails>> {
+  const result = await emitWithAck<ServerDetails>((s, ack) =>
+    s.emit('server:rename', { serverId, name }, ack),
+  );
+  if (result.ok && result.data) useAppStore.getState().upsertServer(result.data);
   return result;
 }
 

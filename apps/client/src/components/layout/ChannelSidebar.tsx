@@ -11,6 +11,7 @@ import {
   Mic,
   MicOff,
   MonitorUp,
+  Pencil,
   PhoneOff,
   Plus,
   Settings,
@@ -29,8 +30,10 @@ import {
 } from '../../services/voice';
 import { useAppStore } from '../../store/useAppStore';
 import { useSettings } from '../../store/useSettings';
+import { mediaUrl } from '../../lib/config';
 import { Avatar } from '../Avatar';
 import { openProfileAt } from '../ProfileCard';
+import { ServerSettingsModal } from '../ServerSettingsModal';
 
 function IconButton({
   title,
@@ -69,6 +72,7 @@ function ServerHeader({ server, isOwner }: { server: ServerDetails; isOwner: boo
   const [confirm, setConfirm] = useState<'leave' | 'delete' | null>(null);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   async function copyInvite(): Promise<void> {
     try {
@@ -97,15 +101,29 @@ function ServerHeader({ server, isOwner }: { server: ServerDetails; isOwner: boo
           setConfirm(null);
           setError(null);
         }}
-        className="flex h-[52px] w-full cursor-pointer items-center justify-between gap-2 px-3.5 text-left transition duration-150 ease-out hover:bg-ink-750/60"
+        className="relative flex h-[52px] w-full cursor-pointer items-center justify-between gap-2 overflow-hidden px-3.5 text-left transition duration-150 ease-out hover:bg-ink-750/60"
       >
-        <span className="truncate text-[15px] font-bold tracking-[-0.01em] text-fg">
+        {server.coverUrl && (
+          <>
+            <img
+              src={mediaUrl(server.coverUrl) ?? undefined}
+              alt=""
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-25"
+            />
+            <span className="pointer-events-none absolute inset-0 bg-gradient-to-r from-ink-850/90 to-ink-850/45" />
+          </>
+        )}
+        <span className="relative z-10 truncate text-[15px] font-bold tracking-[-0.01em] text-fg">
           {server.name}
         </span>
         {menuOpen ? (
-          <X size={16} className="shrink-0 text-fg-muted" aria-hidden="true" />
+          <X size={16} className="relative z-10 shrink-0 text-fg-muted" aria-hidden="true" />
         ) : (
-          <ChevronDown size={16} className="shrink-0 text-fg-muted" aria-hidden="true" />
+          <ChevronDown
+            size={16}
+            className="relative z-10 shrink-0 text-fg-muted"
+            aria-hidden="true"
+          />
         )}
       </button>
 
@@ -134,6 +152,19 @@ function ServerHeader({ server, isOwner }: { server: ServerDetails; isOwner: boo
           <div className="px-2 py-0.5 text-[11px] text-fg-faint">
             {isOwner ? 'Você é o dono deste servidor.' : 'Você é membro.'}
           </div>
+          {isOwner && (
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                setSettingsOpen(true);
+              }}
+              className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left font-medium text-fg-soft transition duration-150 ease-out hover:bg-ink-750 hover:text-fg"
+            >
+              <Pencil size={13} aria-hidden="true" />
+              Editar servidor
+            </button>
+          )}
           {!confirm ? (
             <button
               type="button"
@@ -169,6 +200,9 @@ function ServerHeader({ server, isOwner }: { server: ServerDetails; isOwner: boo
           )}
           {error && <p className="px-2 text-danger">{error}</p>}
         </div>
+      )}
+      {settingsOpen && (
+        <ServerSettingsModal server={server} onClose={() => setSettingsOpen(false)} />
       )}
     </div>
   );

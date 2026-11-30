@@ -52,13 +52,17 @@ import {
   createServer,
   deleteChannel,
   deleteServer,
+  getDiscoverableServers,
   getServerDetails,
   getServersForUser,
   getUserServerIds,
+  joinServerById,
   joinServerByInvite,
   leaveServer,
+  renameServer,
   syncMemberNickname,
   type MemberStatusLookup,
+  updateServerCover,
 } from './servers.js';
 import {
   cleanupOrphanAttachments,
@@ -69,7 +73,7 @@ import {
   storeFile,
 } from './uploads.js';
 
-const API_VERSION = 2;
+const API_VERSION = 3;
 const PORT = Number(process.env.PORT ?? 3001);
 // Atrás do Caddy (servidor na nuvem) o certo é ouvir só em 127.0.0.1.
 const HOST = process.env.HOST?.trim() || '0.0.0.0';
@@ -283,6 +287,42 @@ io.on('connection', (socket: AppSocket) => {
         users: getVoicePresenceForServer(result.data.id),
       });
     }
+    ack?.(result);
+  });
+
+  socket.on('server:discover', (payload, ack) => {
+    if (!payload || (payload.query !== undefined && typeof payload.query !== 'string')) {
+      ack?.({ ok: false, error: 'Pesquisa inválida.' });
+      return;
+    }
+    ack?.({ ok: true, data: getDiscoverableServers(userId, payload.query) });
+  });
+
+  socket.on('server:join_public', (payload, ack) => {
+    const user = currentUser(socket);
+    if (!user || !payload || typeof payload.serverId !== 'string') {
+      ack?.({ ok: false, error: 'Servidor inválido.' });
+      return;
+    }
+    const result = joinServerById(payload.serverId, user.id, user.displayName, memberStatus);
+    if (result.ok && result.data) {
+      io.in(userRoom(user.id)).socketsJoin(serverRoom(result.data.id));
+      broadcastServerUpdate(result.data.id);
+      socket.emit('presence:updated', {
+        serverId: result.data.id,
+        users: getVoicePresenceForServer(result.data.id),
+      });
+    }
+    ack?.(result);
+  });
+
+  socket.on('server:rename', (payload, ack) => {
+    if (!payload || typeof payload.serverId !== 'string' || typeof payload.name !== 'string') {
+      ack?.({ ok: false, error: 'Dados inválidos para editar o servidor.' });
+      return;
+    }
+    const result = renameServer(payload.serverId, userId, payload.name, memberStatus);
+    if (result.ok && result.data) broadcastServerUpdate(result.data.id);
     ack?.(result);
   });
 
@@ -698,6 +738,57 @@ for (const kind of ['avatar', 'banner'] as const) {
     return { ok: true, data: user };
   });
 }
+
+fastify.post<{ Params: { serverId: string } }>(
+  '/api/servers/:serverId/cover',
+  async (request, reply) => {
+    const userId = await requireUser(request, reply);
+    if (!userId) return reply;
+    if (!allowUpload(userId)) {
+      return reply.code(429).send({ ok: false, error: 'Muitos envios seguidos. Espere um pouco.' });
+    }
+    const server = db
+      .prepare('SELECT owner_id FROM servers WHERE id = ?')
+      .get(request.params.serverId) as { owner_id: string } | undefined;
+    if (!server) return reply.code(404).send({ ok: false, error: 'Servidor não encontrado.' });
+    if (server.owner_id !== userId) {
+      return reply
+        .code(403)
+        .send({ ok: false, error: 'Apenas o dono pode alterar este servidor.' });
+    }
+
+    const upload = await readUpload(request, reply, LIMITS.serverCoverMaxBytes);
+    if (!upload) return reply;
+    const type = detectFileType(upload.buffer, upload.fileName);
+    if (!type.isImage) {
+      return reply.code(400).send({ ok: false, error: 'Use uma imagem PNG, JPG, GIF ou WEBP.' });
+    }
+
+    const stored = await storeFile(upload.buffer, type.ext);
+    const result = updateServerCover(request.params.serverId, userId, stored, memberStatus);
+    if (!result.ok || !result.data) {
+      await deleteStoredFile(stored);
+      return reply.code(400).send(result);
+    }
+    broadcastServerUpdate(request.params.serverId);
+    return result;
+  },
+);
+
+fastify.delete<{ Params: { serverId: string } }>(
+  '/api/servers/:serverId/cover',
+  async (request, reply) => {
+    const userId = await requireUser(request, reply);
+    if (!userId) return reply;
+    const result = updateServerCover(request.params.serverId, userId, null, memberStatus);
+    if (!result.ok || !result.data) {
+      const statusCode = result.error === 'Servidor não encontrado.' ? 404 : 403;
+      return reply.code(statusCode).send(result);
+    }
+    broadcastServerUpdate(request.params.serverId);
+    return result;
+  },
+);
 
 fastify.post('/api/uploads', async (request, reply) => {
   const userId = await requireUser(request, reply);

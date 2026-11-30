@@ -29,7 +29,8 @@ db.exec(`
     name TEXT NOT NULL,
     invite_code TEXT NOT NULL UNIQUE,
     owner_id TEXT NOT NULL,
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    cover_file TEXT
   );
 
   CREATE TABLE IF NOT EXISTS server_members (
@@ -116,5 +117,6 @@ addColumnIfMissing('messages', 'reply_to_id', 'TEXT');
 addColumnIfMissing('messages', 'edited_at', 'TEXT');
 addColumnIfMissing('messages', 'mentions', "TEXT NOT NULL DEFAULT '[]'");
 addColumnIfMissing('messages', 'link_previews', "TEXT NOT NULL DEFAULT '[]'");
+addColumnIfMissing('servers', 'cover_file', 'TEXT');
 
 export { dbPath };

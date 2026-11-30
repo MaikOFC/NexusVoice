@@ -92,3 +92,7 @@ chave de assinatura sobe a versão em `apps/client/package.json`, envia a tag
 instalador, a assinatura e o `latest.json` para anexar na release. O passo a
 passo está em [docs/SERVIDOR-NA-NUVEM.md](docs/SERVIDOR-NA-NUVEM.md), em
 "Atualizar o app de desktop".
+
+SERVIDOR HOSPEDADO
+
+https://nexusvoice-maik.duckdns.org/

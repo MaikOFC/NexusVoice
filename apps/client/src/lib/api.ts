@@ -4,6 +4,7 @@ import type {
   HealthResponse,
   MessageAttachment,
   PublicUser,
+  ServerDetails,
   VoiceTokenPayload,
 } from '@nexusvoice/shared';
 import { getSavedToken, getServerUrl } from './config';
@@ -76,7 +77,7 @@ export async function checkServer(baseUrl: string): Promise<ActionResult<HealthR
     if (json.app !== 'NexusVoice') {
       return { ok: false, error: 'Esse endereço não é de um servidor NexusVoice.' };
     }
-    if ((json.apiVersion ?? 1) < 2) {
+    if ((json.apiVersion ?? 1) < 3) {
       return {
         ok: false,
         error: 'O servidor está desatualizado. Peça para quem hospeda atualizar o NexusVoice.',
@@ -117,6 +118,18 @@ export const api = {
   },
   removeProfileImage: (kind: 'avatar' | 'banner') =>
     request<PublicUser>(`/api/profile/${kind}`, { method: 'DELETE' }),
+  uploadServerCover: (serverId: string, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return request<ServerDetails>(`/api/servers/${encodeURIComponent(serverId)}/cover`, {
+      method: 'POST',
+      form,
+    });
+  },
+  removeServerCover: (serverId: string) =>
+    request<ServerDetails>(`/api/servers/${encodeURIComponent(serverId)}/cover`, {
+      method: 'DELETE',
+    }),
   voiceToken: (channelId: string) =>
     request<VoiceTokenPayload>('/api/voice/token', { method: 'POST', body: { channelId } }),
 };

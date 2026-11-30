@@ -1,9 +1,15 @@
-import { Plus } from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
 import { getInitials } from '../Avatar';
 import { Logo } from '../Logo';
 
-export function ServerRail({ onAddServer }: { onAddServer: () => void }) {
+export function ServerRail({
+  onAddServer,
+  onDiscoverServers,
+}: {
+  onAddServer: () => void;
+  onDiscoverServers: () => void;
+}) {
   const servers = useAppStore((s) => s.servers);
   const activeServerId = useAppStore((s) => s.activeServerId);
   const selectServer = useAppStore((s) => s.selectServer);
@@ -18,6 +24,18 @@ export function ServerRail({ onAddServer }: { onAddServer: () => void }) {
       <div title="NexusVoice" className="shrink-0">
         <Logo size={40} />
       </div>
+
+      <div className="h-0.5 w-7 shrink-0 rounded-full bg-line-strong" />
+
+      <button
+        type="button"
+        title="Descobrir servidores"
+        aria-label="Descobrir servidores"
+        onClick={onDiscoverServers}
+        className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[14px] border border-line bg-ink-800 text-fg-soft transition duration-150 ease-out hover:border-line-strong hover:bg-ink-700 hover:text-fg active:scale-[0.96]"
+      >
+        <Search size={18} aria-hidden="true" />
+      </button>
 
       <div className="h-0.5 w-7 shrink-0 rounded-full bg-line-strong" />
 

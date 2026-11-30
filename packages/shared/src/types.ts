@@ -25,6 +25,7 @@ export const LIMITS = {
   bioMax: 190,
   serverNameMin: 2,
   serverNameMax: 50,
+  serverCoverMaxBytes: 10 * 1024 * 1024,
   channelNameMin: 1,
   channelNameMax: 32,
   messageMax: 2000,
@@ -77,8 +78,16 @@ export interface ServerDetails {
   inviteCode: string;
   ownerId: string;
   createdAt: string;
+  coverUrl: string | null;
   channels: Channel[];
   members: ServerMember[];
+}
+
+export interface DiscoverableServer {
+  id: string;
+  name: string;
+  memberCount: number;
+  coverUrl: string | null;
 }
 
 export interface MessageAttachment {
@@ -186,6 +195,18 @@ export interface ClientToServerEvents {
   ) => void;
   'server:join': (
     payload: { inviteCode: string },
+    ack?: (result: ActionResult<ServerDetails>) => void,
+  ) => void;
+  'server:discover': (
+    payload: { query?: string },
+    ack?: (result: ActionResult<DiscoverableServer[]>) => void,
+  ) => void;
+  'server:join_public': (
+    payload: { serverId: string },
+    ack?: (result: ActionResult<ServerDetails>) => void,
+  ) => void;
+  'server:rename': (
+    payload: { serverId: string; name: string },
     ack?: (result: ActionResult<ServerDetails>) => void,
   ) => void;
   'server:leave': (payload: { serverId: string }, ack?: (result: ActionResult) => void) => void;

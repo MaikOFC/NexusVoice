@@ -4,6 +4,7 @@ import {
   type ActionResult,
   type Channel,
   type ChannelType,
+  type DiscoverableServer,
   type ServerDetails,
   type ServerMember,
 } from '@nexusvoice/shared';
@@ -17,6 +18,7 @@ interface ServerRow {
   invite_code: string;
   owner_id: string;
   created_at: string;
+  cover_file: string | null;
 }
 
 interface ChannelRow {
@@ -71,7 +73,9 @@ export function getServerDetails(
   status: MemberStatusLookup,
 ): ServerDetails | null {
   const server = db
-    .prepare('SELECT id, name, invite_code, owner_id, created_at FROM servers WHERE id = ?')
+    .prepare(
+      'SELECT id, name, invite_code, owner_id, created_at, cover_file FROM servers WHERE id = ?',
+    )
     .get(serverId) as ServerRow | undefined;
 
   if (!server) {
@@ -130,6 +134,7 @@ export function getServerDetails(
     inviteCode: server.invite_code,
     ownerId: server.owner_id,
     createdAt: server.created_at,
+    coverUrl: mediaUrl(server.cover_file),
     channels,
     members,
   };
@@ -151,6 +156,38 @@ export function getServersForUser(userId: string, status: MemberStatusLookup): S
     }
   }
   return result;
+}
+
+export function getDiscoverableServers(userId: string, rawQuery = ''): DiscoverableServer[] {
+  const query = rawQuery.trim().slice(0, LIMITS.serverNameMax);
+  const pattern = `%${query.replace(/[!%_]/g, '!$&')}%`;
+  const rows = db
+    .prepare(
+      `SELECT s.id, s.name, s.cover_file, COUNT(m.user_id) AS memberCount
+       FROM servers s
+       JOIN server_members m ON m.server_id = s.id
+       JOIN users u ON u.id = m.user_id
+       WHERE NOT EXISTS (
+         SELECT 1 FROM server_members mine
+         WHERE mine.server_id = s.id AND mine.user_id = ?
+       )
+       AND (? = '' OR s.name LIKE ? ESCAPE '!')
+       GROUP BY s.id
+       ORDER BY memberCount DESC, s.name COLLATE NOCASE ASC
+       LIMIT 30`,
+    )
+    .all(userId, query, pattern) as Array<{
+    id: string;
+    name: string;
+    cover_file: string | null;
+    memberCount: number;
+  }>;
+  return rows.map((server) => ({
+    id: server.id,
+    name: server.name,
+    memberCount: server.memberCount,
+    coverUrl: mediaUrl(server.cover_file),
+  }));
 }
 
 export function isServerMember(serverId: string, userId: string): boolean {
@@ -214,6 +251,53 @@ export function createServer(
   return { ok: true, data: details };
 }
 
+export function renameServer(
+  serverId: string,
+  requesterId: string,
+  rawName: string,
+  status: MemberStatusLookup,
+): ActionResult<ServerDetails> {
+  const server = db.prepare('SELECT owner_id FROM servers WHERE id = ?').get(serverId) as
+    { owner_id: string } | undefined;
+  if (!server) return { ok: false, error: 'Servidor não encontrado.' };
+  if (server.owner_id !== requesterId) {
+    return { ok: false, error: 'Apenas o dono pode alterar este servidor.' };
+  }
+
+  const name = rawName.trim();
+  if (name.length < LIMITS.serverNameMin || name.length > LIMITS.serverNameMax) {
+    return {
+      ok: false,
+      error: `O nome do servidor deve ter entre ${LIMITS.serverNameMin} e ${LIMITS.serverNameMax} caracteres.`,
+    };
+  }
+  db.prepare('UPDATE servers SET name = ? WHERE id = ?').run(name, serverId);
+  const details = getServerDetails(serverId, status);
+  if (!details) return { ok: false, error: 'Erro ao carregar o servidor atualizado.' };
+  return { ok: true, data: details };
+}
+
+export function updateServerCover(
+  serverId: string,
+  requesterId: string,
+  coverFile: string | null,
+  status: MemberStatusLookup,
+): ActionResult<ServerDetails> {
+  const server = db
+    .prepare('SELECT owner_id, cover_file FROM servers WHERE id = ?')
+    .get(serverId) as { owner_id: string; cover_file: string | null } | undefined;
+  if (!server) return { ok: false, error: 'Servidor não encontrado.' };
+  if (server.owner_id !== requesterId) {
+    return { ok: false, error: 'Apenas o dono pode alterar este servidor.' };
+  }
+
+  db.prepare('UPDATE servers SET cover_file = ? WHERE id = ?').run(coverFile, serverId);
+  if (server.cover_file !== coverFile) void deleteStoredFile(server.cover_file);
+  const details = getServerDetails(serverId, status);
+  if (!details) return { ok: false, error: 'Erro ao carregar o servidor atualizado.' };
+  return { ok: true, data: details };
+}
+
 export function joinServerByInvite(
   rawInviteCode: string,
   userId: string,
@@ -235,14 +319,29 @@ export function joinServerByInvite(
     };
   }
 
+  return joinServerById(server.id, userId, nickname, status);
+}
+
+export function joinServerById(
+  serverId: string,
+  userId: string,
+  nickname: string,
+  status: MemberStatusLookup,
+): ActionResult<ServerDetails> {
+  const server = db.prepare('SELECT id FROM servers WHERE id = ?').get(serverId) as
+    { id: string } | undefined;
+  if (!server) {
+    return { ok: false, error: 'Servidor não encontrado.' };
+  }
+
   const now = new Date().toISOString();
   db.prepare(
     `INSERT INTO server_members (server_id, user_id, nickname, joined_at)
      VALUES (?, ?, ?, ?)
      ON CONFLICT(server_id, user_id) DO UPDATE SET nickname = excluded.nickname`,
-  ).run(server.id, userId, nickname, now);
+  ).run(serverId, userId, nickname, now);
 
-  const details = getServerDetails(server.id, status);
+  const details = getServerDetails(serverId, status);
   if (!details) {
     return { ok: false, error: 'Servidor não encontrado.' };
   }
@@ -274,8 +373,9 @@ export function leaveServer(serverId: string, userId: string): ActionResult {
 }
 
 export function deleteServer(serverId: string, requesterId: string): ActionResult {
-  const server = db.prepare('SELECT owner_id FROM servers WHERE id = ?').get(serverId) as
-    { owner_id: string } | undefined;
+  const server = db
+    .prepare('SELECT owner_id, cover_file FROM servers WHERE id = ?')
+    .get(serverId) as { owner_id: string; cover_file: string | null } | undefined;
 
   if (!server) {
     return { ok: false, error: 'Servidor não encontrado.' };
@@ -290,6 +390,7 @@ export function deleteServer(serverId: string, requesterId: string): ActionResul
 
   const files = collectAttachmentFiles('server', serverId);
   db.prepare('DELETE FROM servers WHERE id = ?').run(serverId);
+  void deleteStoredFile(server.cover_file);
   for (const file of files) {
     void deleteStoredFile(file);
   }
