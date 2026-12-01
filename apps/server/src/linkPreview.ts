@@ -14,7 +14,7 @@ const URL_PATTERN = /https?:\/\/[^\s<>"'`]+/gi;
 
 const cache = new Map<string, { at: number; preview: LinkPreview | null }>();
 
-/** Faixas que nunca devem ser acessadas: rede local, loopback, Radmin (26.x), CGNAT/Tailscale etc. */
+/** Faixas que nunca devem ser acessadas: redes privadas, loopback, CGNAT e VPNs. */
 function isBlockedIPv4(ip: string): boolean {
   const parts = ip.split('.').map(Number);
   const [a = 0, b = 0] = parts;

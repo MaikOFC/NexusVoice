@@ -243,8 +243,8 @@ export function AuthScreen() {
                   </p>
                 )}
                 <p className="text-xs text-fg-faint">
-                  Use o domínio do servidor na nuvem ou o IP do Radmin de quem hospeda (a porta 3001
-                  entra sozinha). No PC do servidor, use localhost.
+                  Use o domínio ou o endereço IP do servidor (a porta 3001 entra sozinha). No PC do
+                  servidor, use localhost.
                 </p>
               </div>
             )}

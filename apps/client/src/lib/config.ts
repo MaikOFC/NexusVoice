@@ -1,8 +1,7 @@
 /**
  * Endereço do servidor NexusVoice. Fica salvo no aparelho e pode ser trocado na
  * tela de login, assim o mesmo app serve para o PC de quem hospeda (localhost),
- * para os amigos pelo Radmin (o IP de quem hospeda) e para o servidor na nuvem
- * (um domínio com HTTPS).
+ * para um servidor na rede local e para o servidor na nuvem (um domínio com HTTPS).
  */
 
 const SERVER_URL_KEY = 'nexusvoice:serverUrl';
@@ -40,7 +39,7 @@ function isLocalAddress(hostname: string): boolean {
 }
 
 /**
- * Aceita "26.1.2.3", "26.1.2.3:3001", "nexusvoice.duckdns.org" ou "http(s)://..."
+ * Aceita "192.168.1.20", "192.168.1.20:3001", "nexusvoice.duckdns.org" ou "http(s)://..."
  * e devolve uma URL completa. IP sem porta ganha a 3001; domínio sem
  * "http://" na frente vira HTTPS.
  */

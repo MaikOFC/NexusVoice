@@ -23,9 +23,9 @@ const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 /**
  * Descobre o endereço do LiveKit que o cliente deve usar.
  *
- * Se o .env aponta para localhost mas a pessoa chegou por outro endereço
- * (o IP do Radmin, por exemplo), troca só o host. Assim o mesmo .env serve
- * para quem está no PC do servidor e para quem entra pela rede.
+ * Se o .env aponta para localhost mas a pessoa chegou por outro endereço,
+ * troca só o host. Assim o mesmo .env serve para quem está no PC do servidor
+ * e para quem entra pela rede.
  */
 export function resolveLivekitUrl(configured: string | undefined, requestHost: string): string {
   const fallback = `ws://localhost:${process.env.LIVEKIT_PORT ?? '7880'}`;

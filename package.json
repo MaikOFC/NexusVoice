@@ -13,8 +13,6 @@
     "tauri:dev": "npm run tauri --workspace=@nexusvoice/client -- dev",
     "tauri:build": "npm run tauri --workspace=@nexusvoice/client -- build",
     "livekit": "tools\\livekit\\livekit-server.exe --dev",
-    "hospedar": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/hospedar.ps1",
-    "firewall": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/liberar-firewall.ps1",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "format": "prettier --write .",
     "format:check": "prettier --check ."

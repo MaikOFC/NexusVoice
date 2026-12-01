@@ -1,8 +1,9 @@
 # Servidor grátis na nuvem (Oracle)
 
-Com o servidor na nuvem, ninguém precisa deixar o PC ligado e ninguém precisa
-do Radmin. A máquina grátis da Oracle roda o mesmo NexusVoice de sempre, com o
-LiveKit, então não tem limite de minutos nem de pessoas por canal de voz.
+Com o servidor na nuvem, ninguém precisa deixar o PC ligado nem usar uma VPN
+privada para se conectar. A máquina grátis da Oracle roda o mesmo NexusVoice
+de sempre, com o LiveKit, então não tem limite de minutos nem de pessoas por
+canal de voz.
 
 De bônus, o servidor ganha HTTPS e uma versão web: dá para entrar pelo
 navegador, com microfone e câmera, sem instalar nada.
@@ -177,9 +178,9 @@ No app 0.2.0, o endereço precisa ser digitado com `https://` na frente:
 `https://seugrupo.duckdns.org`.
 
 As contas são de cada servidor. No servidor novo, cada um cria a conta de
-novo, a não ser que vocês tragam os dados do PC (veja "Trazer os dados do
-servidor do Radmin", mais abaixo). Se for trazer, faça isso antes de os
-amigos criarem conta.
+novo, a não ser que vocês tragam os dados do servidor antigo no PC (veja
+"Trazer os dados do servidor antigo", mais abaixo). Se for trazer, faça isso
+antes de os amigos criarem conta.
 
 ## 8. Para a Oracle não apagar a máquina
 
@@ -223,7 +224,7 @@ Quem não quiser instalar pode usar pelo navegador em
 `https://seugrupo.duckdns.org`, mas os atalhos globais (push-to-talk com o
 jogo em foco), o ícone perto do relógio e o "Jogando X" só existem no app.
 
-Ninguém precisa mais do Radmin para entrar.
+Ninguém precisa de uma VPN privada para entrar.
 
 Uma mensagem pronta para mandar no grupo:
 
@@ -292,11 +293,11 @@ sudo chown -R nexusvoice:nexusvoice /var/lib/nexusvoice
 sudo systemctl start nexusvoice
 ```
 
-### Trazer os dados do servidor do Radmin
+### Trazer os dados do servidor antigo
 
-Para não perder as contas e o histórico de quem hospedava pelo Radmin:
+Para não perder as contas e o histórico do servidor que rodava em um PC:
 
-1. Feche o servidor no PC (a janela do `npm run hospedar`).
+1. Pare o servidor antigo no PC.
 2. Mande a pasta `apps/server/data` do projeto para a máquina:
 
    ```powershell
