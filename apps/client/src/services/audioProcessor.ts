@@ -15,10 +15,43 @@ import rnnoiseWorkletUrl from '@sapphi-red/web-noise-suppressor/rnnoiseWorklet.j
 import noiseGateWorkletUrl from '@sapphi-red/web-noise-suppressor/noiseGateWorklet.js?url';
 import rnnoiseWasmUrl from '@sapphi-red/web-noise-suppressor/rnnoise.wasm?url';
 import rnnoiseSimdWasmUrl from '@sapphi-red/web-noise-suppressor/rnnoise_simd.wasm?url';
-import deepFilterWorkletUrl from '@lofcz/deepfilternet-web/worklet?url';
+import deepFilterWorkletSource from '@lofcz/deepfilternet-web/worklet?raw';
 import deepFilterWasmUrl from '@lofcz/deepfilternet-web/df_bg.wasm?url';
 import type { AudioProcessorOptions, Track, TrackProcessor } from 'livekit-client';
 import { getSettings } from '../store/useSettings';
+
+const deepFilterWorkletShim = `
+if (typeof TextDecoder === 'undefined') {
+  globalThis.TextDecoder = class {
+    decode(input = new Uint8Array()) {
+      const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+      let text = '';
+      for (let i = 0; i < bytes.length;) {
+        const first = bytes[i++];
+        let codePoint;
+        if (first < 0x80) {
+          codePoint = first;
+        } else if ((first & 0xe0) === 0xc0 && i < bytes.length) {
+          codePoint = ((first & 0x1f) << 6) | (bytes[i++] & 0x3f);
+        } else if ((first & 0xf0) === 0xe0 && i + 1 < bytes.length) {
+          codePoint = ((first & 0x0f) << 12) | ((bytes[i++] & 0x3f) << 6) | (bytes[i++] & 0x3f);
+        } else if ((first & 0xf8) === 0xf0 && i + 2 < bytes.length) {
+          codePoint = ((first & 0x07) << 18) | ((bytes[i++] & 0x3f) << 12) | ((bytes[i++] & 0x3f) << 6) | (bytes[i++] & 0x3f);
+        } else {
+          codePoint = 0xfffd;
+        }
+        if (codePoint <= 0xffff) {
+          text += String.fromCharCode(codePoint);
+        } else {
+          codePoint -= 0x10000;
+          text += String.fromCharCode(0xd800 + (codePoint >> 10), 0xdc00 + (codePoint & 0x3ff));
+        }
+      }
+      return text;
+    }
+  };
+}
+`;
 
 let rnnoiseBinary: Promise<ArrayBuffer> | null = null;
 let deepFilterWasmModule: Promise<WebAssembly.Module> | null = null;
@@ -40,29 +73,36 @@ async function ensureWorklets(ctx: AudioContext): Promise<void> {
 async function ensureDeepFilter(ctx: AudioContext): Promise<WebAssembly.Module> {
   let workletLoad = deepFilterWorkletLoads.get(ctx);
   if (!workletLoad) {
-    workletLoad = ctx.audioWorklet.addModule(deepFilterWorkletUrl).catch((error: unknown) => {
-      deepFilterWorkletLoads.delete(ctx);
-      throw error;
-    });
-    deepFilterWorkletLoads.set(ctx, workletLoad);
-  }
-  await workletLoad;
-
-  if (!deepFilterWasmModule) {
-    deepFilterWasmModule = fetch(deepFilterWasmUrl)
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error(`DeepFilterNet WASM retornou HTTP ${response.status}`);
-        }
-        return response.arrayBuffer();
-      })
-      .then((bytes) => WebAssembly.compile(bytes))
+    const workletUrl = URL.createObjectURL(
+      new Blob([deepFilterWorkletShim, deepFilterWorkletSource], { type: 'text/javascript' }),
+    );
+    workletLoad = ctx.audioWorklet
+      .addModule(workletUrl)
+      .finally(() => URL.revokeObjectURL(workletUrl))
       .catch((error: unknown) => {
-        deepFilterWasmModule = null;
+        deepFilterWorkletLoads.delete(ctx);
         throw error;
       });
+    deepFilterWorkletLoads.set(ctx, workletLoad);
   }
-  return deepFilterWasmModule;
+
+  return workletLoad.then(() => {
+    if (!deepFilterWasmModule) {
+      deepFilterWasmModule = fetch(deepFilterWasmUrl)
+        .then((response) => {
+          if (!response.ok) {
+            throw new Error(`DeepFilterNet WASM retornou HTTP ${response.status}`);
+          }
+          return response.arrayBuffer();
+        })
+        .then((bytes) => WebAssembly.compile(bytes))
+        .catch((error: unknown) => {
+          deepFilterWasmModule = null;
+          throw error;
+        });
+    }
+    return deepFilterWasmModule;
+  });
 }
 
 /** O RNNoise só funciona a 48 kHz, então o app usa um contexto próprio nessa taxa. */

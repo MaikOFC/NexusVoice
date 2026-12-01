@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Channel, ServerDetails } from '@nexusvoice/shared';
 import {
   HeadphoneOff,
@@ -13,29 +13,50 @@ import {
   Volume2,
 } from 'lucide-react';
 import {
+  applyVoiceSettings,
+  getCallMicLevelDb,
   joinVoiceChannel,
   leaveVoiceChannel,
   setScreenShareQuality,
+  startLocalMicrophoneMonitor,
+  stopLocalMicrophoneMonitor,
   toggleCamera,
   toggleDeafen,
   toggleMicrophoneMute,
   toggleScreenShare,
 } from '../../services/voice';
 import { useAppStore, type ScreenFps, type ScreenResolution } from '../../store/useAppStore';
+import { useSettings, type NoiseSuppressionMode } from '../../store/useSettings';
 import { Avatar } from '../Avatar';
 import { VideoGrid } from '../VideoGrid';
+
+const NOISE_SUPPRESSION_MODES: NoiseSuppressionMode[] = [
+  'off',
+  'browser',
+  'rnnoise',
+  'deepfilternet',
+];
+
+const NOISE_SUPPRESSION_LABELS: Record<NoiseSuppressionMode, string> = {
+  off: 'Sem filtro',
+  browser: 'Navegador',
+  rnnoise: 'RNNoise',
+  deepfilternet: 'DeepFilterNet',
+};
 
 function DockButton({
   label,
   onClick,
   tone,
   wide = false,
+  pressed,
   children,
 }: {
   label: string;
   onClick: () => void;
   tone: 'neutral' | 'on' | 'off' | 'danger';
   wide?: boolean;
+  pressed?: boolean;
   children: ReactNode;
 }) {
   const styles = {
@@ -49,6 +70,7 @@ function DockButton({
       type="button"
       title={label}
       aria-label={label}
+      aria-pressed={pressed}
       onClick={onClick}
       className={`flex h-11 shrink-0 cursor-pointer items-center justify-center rounded-[14px] transition duration-150 ease-out active:scale-[0.96] ${
         wide ? 'w-14' : 'w-11'
@@ -114,6 +136,10 @@ function QualitySelects({
 }
 
 export function VoiceStage({ server, channel }: { server: ServerDetails; channel: Channel }) {
+  const [audioTestActive, setAudioTestActive] = useState(false);
+  const [audioTestError, setAudioTestError] = useState<string | null>(null);
+  const [audioTestLevel, setAudioTestLevel] = useState(-100);
+  const audioTestRef = useRef<HTMLAudioElement | null>(null);
   const voiceStatus = useAppStore((s) => s.voiceStatus);
   const voiceChannelId = useAppStore((s) => s.voiceChannelId);
   const isMicMuted = useAppStore((s) => s.isMicMuted);
@@ -126,6 +152,25 @@ export function VoiceStage({ server, channel }: { server: ServerDetails; channel
   const voiceParticipants = useAppStore((s) => s.voiceParticipants);
   const me = useAppStore((s) => s.me);
   const presence = useAppStore((s) => s.voicePresenceByServer[server.id]);
+  const noiseSuppression = useSettings((s) => s.noiseSuppression);
+
+  useEffect(() => {
+    if (voiceStatus !== 'connected' && audioTestActive) {
+      stopLocalMicrophoneMonitor();
+      setAudioTestActive(false);
+    }
+  }, [audioTestActive, voiceStatus]);
+
+  useEffect(() => () => stopLocalMicrophoneMonitor(), []);
+
+  useEffect(() => {
+    if (!audioTestActive) {
+      setAudioTestLevel(-100);
+      return;
+    }
+    const timer = setInterval(() => setAudioTestLevel(getCallMicLevelDb() ?? -100), 60);
+    return () => clearInterval(timer);
+  }, [audioTestActive]);
 
   const inThisCall = voiceStatus !== 'idle' && voiceChannelId === channel.id;
   const peopleHere = (presence ?? []).filter((p) => p.channelId === channel.id);
@@ -163,6 +208,24 @@ export function VoiceStage({ server, channel }: { server: ServerDetails; channel
                 >
                   <Avatar url={p.avatarUrl} name={p.nickname} size={22} />
                   <span>{p.nickname}</span>
+                  {p.isMuted && (
+                    <span
+                      aria-label={`${p.nickname} está com o microfone mutado`}
+                      role="img"
+                      title={`${p.nickname} está com o microfone mutado`}
+                    >
+                      <MicOff size={13} className="shrink-0 text-danger" aria-hidden="true" />
+                    </span>
+                  )}
+                  {p.isDeafened && (
+                    <span
+                      aria-label={`${p.nickname} está sem áudio`}
+                      role="img"
+                      title={`${p.nickname} está sem áudio`}
+                    >
+                      <HeadphoneOff size={13} className="shrink-0 text-danger" aria-hidden="true" />
+                    </span>
+                  )}
                 </div>
               ))}
             </div>
@@ -194,6 +257,40 @@ export function VoiceStage({ server, channel }: { server: ServerDetails; channel
   const qualityHint = isScreenSharing
     ? 'Pare e compartilhe de novo para mudar a qualidade.'
     : 'No Windows, o áudio do sistema só vai junto ao compartilhar a tela inteira.';
+  const noiseSuppressionIndex = NOISE_SUPPRESSION_MODES.indexOf(noiseSuppression);
+  const noiseSuppressionLabel = NOISE_SUPPRESSION_LABELS[noiseSuppression];
+
+  function cycleNoiseSuppression(): void {
+    const nextMode =
+      NOISE_SUPPRESSION_MODES[(noiseSuppressionIndex + 1) % NOISE_SUPPRESSION_MODES.length]!;
+    useSettings.getState().update({ noiseSuppression: nextMode });
+    void applyVoiceSettings({ rebuildProcessor: true });
+  }
+
+  async function toggleAudioTest(): Promise<void> {
+    if (audioTestActive) {
+      stopLocalMicrophoneMonitor();
+      setAudioTestActive(false);
+      setAudioTestError(null);
+      return;
+    }
+
+    if (isMicMuted) {
+      setAudioTestError('Desmuteie o microfone para testar o áudio enviado.');
+      return;
+    }
+
+    if (!audioTestRef.current) return;
+    try {
+      await startLocalMicrophoneMonitor(audioTestRef.current);
+      setAudioTestActive(true);
+      setAudioTestError(null);
+    } catch {
+      setAudioTestError(
+        'Não foi possível iniciar o teste. Verifique se o microfone está ativo e use fones.',
+      );
+    }
+  }
 
   return (
     // @container: o tamanho da barra depende da largura do painel, não da janela
@@ -311,6 +408,27 @@ export function VoiceStage({ server, channel }: { server: ServerDetails; channel
           />
 
           <DockButton
+            label={audioTestActive ? 'Parar teste de áudio' : 'Testar áudio enviado'}
+            tone={audioTestActive ? 'on' : 'neutral'}
+            wide
+            pressed={audioTestActive}
+            onClick={() => void toggleAudioTest()}
+          >
+            <Volume2 size={18} aria-hidden="true" />
+          </DockButton>
+
+          <button
+            type="button"
+            title={`Supressão de ruído atual: ${noiseSuppressionLabel}. Clique para trocar.`}
+            aria-label={`Supressão de ruído atual: ${noiseSuppressionLabel}. Clique para trocar.`}
+            onClick={cycleNoiseSuppression}
+            className="flex h-11 max-w-[150px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[14px] border border-line bg-ink-700 px-2.5 text-xs font-semibold text-fg-soft transition duration-150 ease-out hover:bg-ink-600 hover:text-fg"
+          >
+            <Mic size={17} className="shrink-0" aria-hidden="true" />
+            <span className="truncate">{noiseSuppressionLabel}</span>
+          </button>
+
+          <DockButton
             label="Desconectar"
             tone="danger"
             wide
@@ -323,6 +441,41 @@ export function VoiceStage({ server, channel }: { server: ServerDetails; channel
         <span className="pointer-events-auto rounded-full bg-ink-950/65 px-2.5 py-0.5 text-center text-[11px] text-fg-faint backdrop-blur-sm">
           {qualityHint}
         </span>
+        {audioTestActive && (
+          <>
+            <div className="pointer-events-auto flex items-center gap-2 rounded-full bg-ink-950/65 px-3 py-1.5 text-[11px] text-fg-soft backdrop-blur-sm">
+              <span>Nível do microfone</span>
+              <div
+                role="meter"
+                aria-label="Nível do microfone"
+                aria-valuemin={-70}
+                aria-valuemax={0}
+                aria-valuenow={Math.max(-70, Math.min(0, audioTestLevel))}
+                className="h-2 w-24 overflow-hidden rounded-full bg-ink-700"
+              >
+                <div
+                  className="h-full bg-live transition-[width] duration-75"
+                  style={{
+                    width: `${Math.max(0, Math.min(100, ((audioTestLevel + 70) / 70) * 100))}%`,
+                  }}
+                />
+              </div>
+              <span className="w-9 text-right tabular-nums">{Math.round(audioTestLevel)} dB</span>
+            </div>
+            <span className="pointer-events-auto rounded-full bg-ink-950/65 px-2.5 py-0.5 text-center text-[11px] text-warn backdrop-blur-sm">
+              Teste de áudio ativo. Use fones para evitar microfonia.
+            </span>
+          </>
+        )}
+        {audioTestError && (
+          <span
+            role="alert"
+            className="pointer-events-auto rounded-full bg-danger/15 px-2.5 py-0.5 text-center text-[11px] text-danger backdrop-blur-sm"
+          >
+            {audioTestError}
+          </span>
+        )}
+        <audio ref={audioTestRef} autoPlay className="hidden" />
       </div>
     </div>
   );

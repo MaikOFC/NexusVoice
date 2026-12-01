@@ -49,6 +49,8 @@ interface VoiceTarget {
 // Toda a lógica do LiveKit fica aqui em voice.ts, fora dos componentes React.
 let activeRoom: Room | null = null;
 let activeProcessor: VoiceProcessor | null = null;
+let localAudioMonitorElement: HTMLAudioElement | null = null;
+let localAudioMonitorTrack: MediaStreamTrack | null = null;
 const attachedAudioElements = new Map<string, AttachedAudioEntry>();
 const cameraTracksByUser = new Map<string, LocalTrack | RemoteTrack>();
 const screenTracksByUser = new Map<string, LocalTrack | RemoteTrack>();
@@ -392,10 +394,62 @@ export function attachScreenTrack(userId: string, videoElement: HTMLVideoElement
   return attachTrackMap(screenTracksByUser, userId, videoElement);
 }
 
+function stopLocalAudioMonitorTrack(): void {
+  localAudioMonitorTrack?.stop();
+  localAudioMonitorTrack = null;
+  if (localAudioMonitorElement) {
+    localAudioMonitorElement.pause();
+    localAudioMonitorElement.srcObject = null;
+  }
+}
+
+function refreshLocalAudioMonitor(): void {
+  const element = localAudioMonitorElement;
+  const track = activeProcessor?.processedTrack;
+  if (!element || !track) return;
+
+  stopLocalAudioMonitorTrack();
+  localAudioMonitorElement = element;
+  const monitorTrack = track.clone();
+  localAudioMonitorTrack = monitorTrack;
+  element.srcObject = new MediaStream([monitorTrack]);
+  void element.play().catch(() => {
+    stopLocalMicrophoneMonitor();
+    useAppStore
+      .getState()
+      .setVoiceError('O teste de áudio foi interrompido. Inicie o teste novamente.');
+  });
+}
+
+export async function startLocalMicrophoneMonitor(element: HTMLAudioElement): Promise<void> {
+  const track = activeProcessor?.processedTrack;
+  if (!track) {
+    throw new Error('A faixa processada do microfone não está disponível.');
+  }
+
+  stopLocalAudioMonitorTrack();
+  localAudioMonitorElement = element;
+  const monitorTrack = track.clone();
+  localAudioMonitorTrack = monitorTrack;
+  element.srcObject = new MediaStream([monitorTrack]);
+  try {
+    await element.play();
+  } catch (error) {
+    stopLocalMicrophoneMonitor();
+    throw error;
+  }
+}
+
+export function stopLocalMicrophoneMonitor(): void {
+  stopLocalAudioMonitorTrack();
+  localAudioMonitorElement = null;
+}
+
 async function cleanupRoom(errorMessage: string | null): Promise<void> {
   const room = activeRoom;
   activeRoom = null;
   activeProcessor = null;
+  stopLocalMicrophoneMonitor();
   mutedBeforeDeafen = false;
   pttHeld = false;
   previousSharerIds = new Set();
@@ -427,8 +481,10 @@ async function attachProcessor(room: Room): Promise<void> {
     const processor = new VoiceProcessor();
     await track.setProcessor(processor);
     activeProcessor = processor;
+    refreshLocalAudioMonitor();
   } catch (error) {
     activeProcessor = null;
+    stopLocalMicrophoneMonitor();
     const mode = getSettings().noiseSuppression;
     const processorName = mode === 'deepfilternet' ? 'DeepFilterNet' : 'processamento de áudio';
     const detail = error instanceof Error ? ` (${error.message})` : '';
@@ -567,6 +623,7 @@ async function connectToVoice(target: VoiceTarget, isRejoin: boolean): Promise<v
     if (activeRoom !== room) return;
     activeRoom = null;
     activeProcessor = null;
+    stopLocalMicrophoneMonitor();
     removeAllAudioElements();
     clearAllVideoTracks();
     emitLeaveVoicePresence();

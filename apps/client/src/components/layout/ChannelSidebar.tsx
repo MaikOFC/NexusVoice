@@ -638,19 +638,32 @@ export function ChannelSidebar({ server, onCreateChannel }: ChannelSidebarProps)
                                     {person.isCameraOn && (
                                       <Video size={12} className="text-live" aria-hidden="true" />
                                     )}
-                                    {person.isDeafened ? (
-                                      <HeadphoneOff
-                                        size={12}
-                                        className="text-danger"
-                                        aria-hidden="true"
-                                      />
-                                    ) : person.isMuted ? (
-                                      <MicOff
-                                        size={12}
-                                        className="text-danger"
-                                        aria-hidden="true"
-                                      />
-                                    ) : null}
+                                    {person.isDeafened && (
+                                      <span
+                                        aria-label={`${person.nickname} está sem áudio`}
+                                        role="img"
+                                        title={`${person.nickname} está sem áudio`}
+                                      >
+                                        <HeadphoneOff
+                                          size={12}
+                                          className="text-danger"
+                                          aria-hidden="true"
+                                        />
+                                      </span>
+                                    )}
+                                    {person.isMuted && (
+                                      <span
+                                        aria-label={`${person.nickname} está com o microfone mutado`}
+                                        role="img"
+                                        title={`${person.nickname} está com o microfone mutado`}
+                                      >
+                                        <MicOff
+                                          size={12}
+                                          className="text-danger"
+                                          aria-hidden="true"
+                                        />
+                                      </span>
+                                    )}
                                   </span>
                                 </button>
                               </li>
