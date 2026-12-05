@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ChannelType } from '@nexusvoice/shared';
-import { Hash, Users, Volume2, WifiOff, X } from 'lucide-react';
+import { Hash, Menu, MessageCircle, Users, Volume2, WifiOff, X } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { AssistanceRequestDialog } from './AssistanceRequestDialog';
 import { ChannelModal } from './ChannelModal';
@@ -72,38 +72,133 @@ export function WorkspaceLayout() {
   const [serverDiscoveryOpen, setServerDiscoveryOpen] = useState(false);
   const [channelModalType, setChannelModalType] = useState<ChannelType | null>(null);
   const [directMessagesOpen, setDirectMessagesOpen] = useState(false);
+  const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
+  const [mobileMembersOpen, setMobileMembersOpen] = useState(false);
 
   const activeServer = servers.find((s) => s.id === activeServerId) ?? null;
   const activeChannel = activeServer?.channels.find((c) => c.id === activeChannelId) ?? null;
   const isOwner = Boolean(activeServer && me && activeServer.ownerId === me.id);
 
+  useEffect(() => {
+    setMobileNavigationOpen(false);
+  }, [activeServerId, activeChannelId, directMessagesOpen]);
+
+  useEffect(() => {
+    if (!mobileNavigationOpen && !mobileMembersOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMobileNavigationOpen(false);
+        setMobileMembersOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [mobileMembersOpen, mobileNavigationOpen]);
+
+  function openDirectMessages(): void {
+    setDirectMessagesOpen(true);
+    setMobileNavigationOpen(false);
+  }
+
+  function selectServer(): void {
+    setDirectMessagesOpen(false);
+    setMobileNavigationOpen(false);
+  }
+
+  function openServerDiscovery(): void {
+    setDirectMessagesOpen(false);
+    setMobileNavigationOpen(false);
+    setServerDiscoveryOpen(true);
+  }
+
+  function openCreateServer(): void {
+    setDirectMessagesOpen(false);
+    setMobileNavigationOpen(false);
+    setServerModalMode('create');
+  }
+
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-app-glow text-fg">
+    <div className="app-viewport flex flex-col overflow-hidden bg-app-glow text-fg">
       <TopBanners />
-      <div className="flex min-h-0 flex-1 gap-2 p-2">
-        <ServerRail
-          onAddServer={() => {
-            setDirectMessagesOpen(false);
-            setServerModalMode('create');
-          }}
-          onDiscoverServers={() => {
-            setDirectMessagesOpen(false);
-            setServerDiscoveryOpen(true);
-          }}
-          onOpenDirectMessages={() => setDirectMessagesOpen(true)}
-          onSelectServer={() => setDirectMessagesOpen(false)}
-          directMessagesActive={directMessagesOpen}
-        />
+      <div className="flex min-h-0 flex-1 gap-2 p-0 md:p-2">
+        <div className="hidden min-h-0 md:flex">
+          <ServerRail
+            onAddServer={openCreateServer}
+            onDiscoverServers={openServerDiscovery}
+            onOpenDirectMessages={openDirectMessages}
+            onSelectServer={selectServer}
+            directMessagesActive={directMessagesOpen}
+          />
+        </div>
         {!directMessagesOpen && (
-          <ChannelSidebar server={activeServer} onCreateChannel={setChannelModalType} />
+          <div className="hidden min-h-0 md:flex">
+            <ChannelSidebar
+              server={activeServer}
+              onCreateChannel={(type) => {
+                setMobileNavigationOpen(false);
+                setChannelModalType(type);
+              }}
+            />
+          </div>
         )}
 
-        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line bg-ink-800 shadow-panel">
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-none border-0 bg-ink-800 shadow-none md:rounded-2xl md:border md:border-line md:shadow-panel">
+          <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-ink-850 px-2.5 md:hidden">
+            <button
+              type="button"
+              onClick={() => setMobileNavigationOpen(true)}
+              className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-fg-soft hover:bg-ink-700 hover:text-fg"
+              aria-label="Abrir navegação"
+            >
+              <Menu size={21} aria-hidden="true" />
+            </button>
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-sm font-bold text-fg">
+                {directMessagesOpen
+                  ? 'Mensagens diretas'
+                  : (activeChannel?.name ?? activeServer?.name ?? 'NexusVoice')}
+              </div>
+              <div className="truncate text-[11px] text-fg-muted">
+                {directMessagesOpen
+                  ? 'Conversas e amigos'
+                  : (activeServer?.name ?? 'Comunidades e chamadas')}
+              </div>
+            </div>
+            {activeServer && !directMessagesOpen && (
+              <button
+                type="button"
+                onClick={() => setMobileMembersOpen(true)}
+                className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-fg-soft hover:bg-ink-700 hover:text-fg"
+                aria-label="Ver membros do servidor"
+                title="Membros"
+              >
+                <Users size={19} aria-hidden="true" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setDirectMessagesOpen((open) => !open)}
+              className={`flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl ${
+                directMessagesOpen
+                  ? 'bg-brand text-white'
+                  : 'text-fg-soft hover:bg-ink-700 hover:text-fg'
+              }`}
+              aria-label={directMessagesOpen ? 'Voltar ao servidor' : 'Abrir mensagens diretas'}
+              title={directMessagesOpen ? 'Voltar ao servidor' : 'Mensagens diretas'}
+            >
+              <MessageCircle size={19} aria-hidden="true" />
+            </button>
+          </header>
           {directMessagesOpen ? (
             <DirectMessages />
           ) : activeServer ? (
             <>
-              <header className="flex h-[52px] shrink-0 items-center justify-between gap-3 border-b border-line px-4">
+              <header className="hidden h-[52px] shrink-0 items-center justify-between gap-3 border-b border-line px-4 md:flex">
                 <div className="flex min-w-0 items-center gap-2 text-[15px] font-bold tracking-[-0.01em] text-fg">
                   {activeChannel ? (
                     <>
@@ -143,8 +238,95 @@ export function WorkspaceLayout() {
           )}
         </main>
 
-        {activeServer && !directMessagesOpen && <MemberList server={activeServer} />}
+        {activeServer && !directMessagesOpen && (
+          <div className="hidden min-h-0 lg:flex">
+            <MemberList server={activeServer} />
+          </div>
+        )}
       </div>
+
+      {mobileNavigationOpen && (
+        <div className="fixed inset-0 z-40 md:hidden">
+          <button
+            type="button"
+            aria-label="Fechar navegação"
+            onClick={() => setMobileNavigationOpen(false)}
+            className="absolute inset-0 bg-ink-950/75 backdrop-blur-sm"
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navegação do NexusVoice"
+            className={`relative flex h-full ${
+              !directMessagesOpen && activeServer ? 'w-[min(100vw,360px)]' : 'w-20'
+            } gap-2 bg-ink-950 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-[calc(env(safe-area-inset-bottom)+0.5rem)] shadow-pop`}
+          >
+            <div className="flex min-h-0 w-16 shrink-0 flex-col items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setMobileNavigationOpen(false)}
+                className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-fg-soft hover:bg-ink-700 hover:text-fg"
+                aria-label="Fechar navegação"
+              >
+                <X size={20} aria-hidden="true" />
+              </button>
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                <ServerRail
+                  onAddServer={openCreateServer}
+                  onDiscoverServers={openServerDiscovery}
+                  onOpenDirectMessages={openDirectMessages}
+                  onSelectServer={selectServer}
+                  directMessagesActive={directMessagesOpen}
+                />
+              </div>
+            </div>
+            {!directMessagesOpen && activeServer && (
+              <ChannelSidebar
+                server={activeServer}
+                onCreateChannel={(type) => {
+                  setMobileNavigationOpen(false);
+                  setChannelModalType(type);
+                }}
+                onSelectChannel={() => setMobileNavigationOpen(false)}
+                className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line bg-ink-850 shadow-panel"
+              />
+            )}
+          </div>
+        </div>
+      )}
+
+      {mobileMembersOpen && activeServer && (
+        <div className="fixed inset-0 z-40 flex justify-end md:hidden">
+          <button
+            type="button"
+            aria-label="Fechar lista de membros"
+            onClick={() => setMobileMembersOpen(false)}
+            className="absolute inset-0 bg-ink-950/75 backdrop-blur-sm"
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Membros do servidor"
+            className="relative flex h-full w-[min(86vw,340px)] flex-col border-l border-line bg-ink-850 p-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-[calc(env(safe-area-inset-bottom)+0.5rem)] pr-[calc(env(safe-area-inset-right)+0.5rem)] shadow-pop"
+          >
+            <div className="flex h-11 shrink-0 items-center justify-between px-2">
+              <span className="text-sm font-bold text-fg">Membros</span>
+              <button
+                type="button"
+                onClick={() => setMobileMembersOpen(false)}
+                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-fg-muted hover:bg-ink-700 hover:text-fg"
+                aria-label="Fechar lista de membros"
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+            <MemberList
+              server={activeServer}
+              className="flex min-h-0 flex-1 flex-col overflow-y-auto p-2"
+            />
+          </div>
+        </div>
+      )}
 
       {serverModalMode && (
         <ServerModal initialMode={serverModalMode} onClose={() => setServerModalMode(null)} />

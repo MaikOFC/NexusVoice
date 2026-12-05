@@ -245,7 +245,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   }
 
   return (
-    <div className="shrink-0 px-4 pt-1 pb-1">
+    <div className="shrink-0 px-2 pt-1 pb-1 sm:px-4">
       {error && (
         <div className="mb-2 rounded-xl border border-danger/35 bg-danger/10 px-3 py-2 text-xs text-danger">
           {error}
@@ -347,7 +347,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
             title="Anexar arquivo"
             aria-label="Anexar arquivo"
             onClick={() => fileInputRef.current?.click()}
-            className="mb-0.5 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[9px] text-fg-soft transition duration-150 ease-out hover:bg-ink-700 hover:text-fg"
+            className="mb-0.5 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[9px] text-fg-soft transition duration-150 ease-out hover:bg-ink-700 hover:text-fg sm:h-8 sm:w-8"
           >
             <Paperclip size={18} aria-hidden="true" />
           </button>
@@ -370,7 +370,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
             onClick={(e) => detectMention(draft, e.currentTarget.selectionStart)}
             rows={Math.min(8, Math.max(1, draft.split('\n').length))}
             placeholder={`Conversar em #${channel.name}`}
-            className="max-h-48 min-h-[34px] flex-1 resize-none bg-transparent px-1.5 py-1.5 text-sm text-fg placeholder-fg-faint outline-none"
+            className="max-h-48 min-h-11 flex-1 resize-none bg-transparent px-1.5 py-1.5 text-base text-fg placeholder-fg-faint outline-none sm:min-h-[34px] sm:text-sm"
           />
           <div className="flex shrink-0 items-center gap-2">
             {trimmedLength > LIMITS.messageMax - 200 && (
@@ -390,7 +390,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
               disabled={
                 sending || uploading || (trimmedLength === 0 && readyAttachments.length === 0)
               }
-              className="flex h-[34px] w-[34px] shrink-0 cursor-pointer items-center justify-center rounded-[10px] bg-brand text-white shadow-brand transition duration-150 ease-out hover:brightness-110 active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
+              className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[10px] bg-brand text-white shadow-brand transition duration-150 ease-out hover:brightness-110 active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none sm:h-[34px] sm:w-[34px]"
             >
               <SendHorizontal size={17} aria-hidden="true" />
             </button>

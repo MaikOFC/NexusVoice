@@ -79,7 +79,7 @@ export function AuthScreen() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-app-glow px-4 py-5">
+    <div className="flex min-h-screen min-h-[100dvh] items-center justify-center bg-app-glow px-4 py-5">
       <div className="w-full max-w-md rounded-2xl border border-line-strong bg-ink-850/80 p-5 shadow-pop backdrop-blur-md sm:p-6">
         <div className="mb-4 flex items-center gap-3.5">
           <Logo size={42} />

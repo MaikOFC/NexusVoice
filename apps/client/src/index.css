@@ -44,6 +44,15 @@
   --chat-background-overlay: 0;
 }
 
+.app-viewport {
+  box-sizing: border-box;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+
 .chat-message-list {
   background-color: var(--color-ink-800);
   background-image:
@@ -103,6 +112,7 @@
     background-color: var(--color-ink-950);
     color: var(--color-fg);
     font-family: var(--font-sans);
+    overscroll-behavior: none;
   }
   * {
     scrollbar-width: thin;
@@ -128,6 +138,16 @@
   }
   ::selection {
     background: rgb(117 89 255 / 0.35);
+  }
+}
+
+@media (max-width: 767px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='file']):not(
+      [type='range']
+    ):not([type='hidden']),
+  textarea,
+  select {
+    font-size: 16px;
   }
 }
 

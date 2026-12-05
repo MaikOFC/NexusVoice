@@ -60,7 +60,7 @@ export function ServerDiscovery({ onCreateServer, onClose, onJoined }: ServerDis
   const content = (
     <section
       aria-label="Descobrir servidores"
-      className="flex max-h-[90vh] min-h-0 w-full max-w-3xl flex-col rounded-2xl border border-line-strong bg-ink-850 p-5 shadow-pop sm:p-7"
+      className="flex max-h-[calc(100dvh-2rem)] min-h-0 w-full max-w-3xl flex-col rounded-2xl border border-line-strong bg-ink-850 p-4 shadow-pop sm:max-h-[90vh] sm:p-7"
     >
       <header className="mb-5 flex items-start justify-between gap-4">
         <div>

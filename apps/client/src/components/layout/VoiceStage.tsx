@@ -325,7 +325,7 @@ export function VoiceStage({ server, channel }: { server: ServerDetails; channel
   return (
     // @container: o tamanho da barra depende da largura do painel, não da janela
     // (com a lista de membros aberta, o painel fica estreito mesmo em janela grande).
-    <div className="@container relative flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-4 pb-3 md:px-6">
+    <div className="@container relative flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pt-3 pb-3 sm:px-4 sm:pt-4 md:px-6">
       <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-3.5 pb-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
@@ -359,7 +359,7 @@ export function VoiceStage({ server, channel }: { server: ServerDetails; channel
             fps={screenFps}
             disabled={isScreenSharing}
             hint={qualityHint}
-            className="flex @2xl:hidden"
+            className="hidden @2xl:hidden sm:flex"
           />
         </div>
 
@@ -467,22 +467,24 @@ export function VoiceStage({ server, channel }: { server: ServerDetails; channel
             aria-hidden="true"
           />
 
-          <DockButton
-            label={audioTestActive ? 'Parar teste de áudio' : 'Testar áudio enviado'}
-            tone={audioTestActive ? 'on' : 'neutral'}
-            wide
-            pressed={audioTestActive}
-            onClick={() => void toggleAudioTest()}
-          >
-            <Volume2 size={18} aria-hidden="true" />
-          </DockButton>
+          <div className="hidden sm:block">
+            <DockButton
+              label={audioTestActive ? 'Parar teste de áudio' : 'Testar áudio enviado'}
+              tone={audioTestActive ? 'on' : 'neutral'}
+              wide
+              pressed={audioTestActive}
+              onClick={() => void toggleAudioTest()}
+            >
+              <Volume2 size={18} aria-hidden="true" />
+            </DockButton>
+          </div>
 
           <button
             type="button"
             title={`Supressão de ruído atual: ${noiseSuppressionLabel}. Clique para trocar.`}
             aria-label={`Supressão de ruído atual: ${noiseSuppressionLabel}. Clique para trocar.`}
             onClick={cycleNoiseSuppression}
-            className="flex h-11 max-w-[150px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[14px] border border-line bg-ink-700 px-2.5 text-xs font-semibold text-fg-soft transition duration-150 ease-out hover:bg-ink-600 hover:text-fg"
+            className="hidden h-11 max-w-[150px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[14px] border border-line bg-ink-700 px-2.5 text-xs font-semibold text-fg-soft transition duration-150 ease-out hover:bg-ink-600 hover:text-fg sm:flex"
           >
             <Mic size={17} className="shrink-0" aria-hidden="true" />
             <span className="truncate">{noiseSuppressionLabel}</span>

@@ -62,7 +62,7 @@ function MemberRow({
   );
 }
 
-export function MemberList({ server }: { server: ServerDetails }) {
+export function MemberList({ server, className }: { server: ServerDetails; className?: string }) {
   const me = useAppStore((s) => s.me);
   const online = server.members.filter((m) => m.online || m.id === me?.id);
   const offline = server.members.filter((m) => !m.online && m.id !== me?.id);
@@ -70,7 +70,10 @@ export function MemberList({ server }: { server: ServerDetails }) {
   return (
     <aside
       aria-label="Membros"
-      className="hidden w-[232px] shrink-0 overflow-y-auto rounded-2xl border border-line bg-ink-850 p-2 shadow-panel lg:block"
+      className={
+        className ??
+        'hidden w-[232px] shrink-0 overflow-y-auto rounded-2xl border border-line bg-ink-850 p-2 shadow-panel lg:block'
+      }
     >
       <h3 className="px-2 pt-2 pb-1.5 text-[11px] font-bold tracking-[0.08em] text-fg-faint uppercase tabular-nums">
         Online: {online.length}

@@ -6,7 +6,16 @@ import {
   type MessageAttachment,
   type PublicUser,
 } from '@nexusvoice/shared';
-import { Check, ImagePlus, MessageCircle, Search, SendHorizontal, UserPlus, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  Check,
+  ImagePlus,
+  MessageCircle,
+  Search,
+  SendHorizontal,
+  UserPlus,
+  X,
+} from 'lucide-react';
 import { uploadAttachment } from '../lib/api';
 import { renderMarkdown } from '../lib/markdown';
 import {
@@ -122,7 +131,7 @@ function DirectMessageComposer({ conversationId }: { conversationId: string }) {
   }
 
   return (
-    <div className="shrink-0 px-4 pb-4">
+    <div className="shrink-0 px-3 pb-3 sm:px-4 sm:pb-4">
       {error && (
         <div
           role="alert"
@@ -172,7 +181,7 @@ function DirectMessageComposer({ conversationId }: { conversationId: string }) {
           title="Anexar imagem ou GIF"
           aria-label="Anexar imagem ou GIF"
           onClick={() => inputRef.current?.click()}
-          className="mb-0.5 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-fg-soft hover:bg-ink-700 hover:text-fg"
+          className="mb-0.5 flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-fg-soft hover:bg-ink-700 hover:text-fg sm:h-8 sm:w-8"
         >
           <ImagePlus size={18} aria-hidden="true" />
         </button>
@@ -195,7 +204,7 @@ function DirectMessageComposer({ conversationId }: { conversationId: string }) {
           rows={Math.min(6, Math.max(1, content.split('\n').length))}
           maxLength={LIMITS.messageMax}
           placeholder="Envie uma mensagem..."
-          className="max-h-36 min-h-[34px] flex-1 resize-none bg-transparent px-1 py-1.5 text-sm text-fg outline-none placeholder-fg-faint"
+          className="max-h-36 min-h-10 flex-1 resize-none bg-transparent px-1 py-1.5 text-base text-fg outline-none placeholder-fg-faint sm:min-h-[34px] sm:text-sm"
         />
         <button
           type="button"
@@ -203,7 +212,7 @@ function DirectMessageComposer({ conversationId }: { conversationId: string }) {
           aria-label="Enviar mensagem"
           disabled={sending || uploading || (!content.trim() && attachments.length === 0)}
           onClick={() => void submit()}
-          className="flex h-[34px] w-[34px] shrink-0 cursor-pointer items-center justify-center rounded-[10px] bg-brand text-white hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[10px] bg-brand text-white hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 sm:h-[34px] sm:w-[34px]"
         >
           <SendHorizontal size={17} aria-hidden="true" />
         </button>
@@ -219,10 +228,12 @@ function Conversation({
   friend,
   messages,
   isLoaded,
+  onBackToList,
 }: {
   friend: FriendContact;
   messages: ChatMessage[];
   isLoaded: boolean;
+  onBackToList: () => void;
 }) {
   const me = useAppStore((state) => state.me);
   const hasMore = useAppStore((state) => state.hasMoreByChannel[friend.conversationId] ?? false);
@@ -269,7 +280,15 @@ function Conversation({
 
   return (
     <>
-      <header className="flex h-[58px] shrink-0 items-center gap-3 border-b border-line px-5">
+      <header className="flex h-[58px] shrink-0 items-center gap-2 border-b border-line px-2.5 sm:gap-3 sm:px-5">
+        <button
+          type="button"
+          onClick={onBackToList}
+          className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-fg-soft hover:bg-ink-700 hover:text-fg md:hidden"
+          aria-label="Voltar à lista de conversas"
+        >
+          <ArrowLeft size={20} aria-hidden="true" />
+        </button>
         <Avatar url={friend.avatarUrl} name={friend.displayName} size={34} />
         <div className="min-w-0">
           <div className="truncate text-sm font-bold text-fg">{friend.displayName}</div>
@@ -308,7 +327,7 @@ function Conversation({
           return (
             <article
               key={message.id}
-              className={`flex gap-3 px-5 py-2 ${mine ? 'flex-row-reverse' : ''}`}
+              className={`flex gap-2 px-3 py-2 sm:gap-3 sm:px-5 ${mine ? 'flex-row-reverse' : ''}`}
             >
               <Avatar
                 url={mine ? me?.avatarUrl : friend.avatarUrl}
@@ -418,8 +437,12 @@ export function DirectMessages() {
   );
 
   return (
-    <div className="flex min-h-0 flex-1 overflow-hidden">
-      <aside className="flex w-[290px] shrink-0 flex-col border-r border-line bg-ink-850/55">
+    <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+      <aside
+        className={`${
+          selectedFriend ? 'hidden md:flex' : 'flex'
+        } w-full min-w-0 shrink-0 flex-col border-r border-line bg-ink-850/55 md:w-[290px]`}
+      >
         <div className="border-b border-line px-4 py-4">
           <h1 className="flex items-center gap-2 text-base font-bold text-fg">
             <MessageCircle size={18} className="text-nexus-300" aria-hidden="true" />
@@ -441,7 +464,7 @@ export function DirectMessages() {
                 }}
                 placeholder="Buscar por usuário"
                 maxLength={LIMITS.usernameMax}
-                className="h-9 w-full rounded-lg border border-line bg-ink-900 pr-2 pl-8 text-xs text-fg outline-none placeholder-fg-faint focus:border-nexus-400/60"
+                className="h-11 w-full rounded-lg border border-line bg-ink-900 pr-2 pl-8 text-xs text-fg outline-none placeholder-fg-faint focus:border-nexus-400/60 sm:h-9"
               />
             </label>
             <button
@@ -449,7 +472,7 @@ export function DirectMessages() {
               disabled={searching || query.trim().length < 2}
               title="Buscar usuários"
               aria-label="Buscar usuários"
-              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-ink-700 text-fg-soft hover:bg-ink-600 disabled:opacity-50"
+              className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-ink-700 text-fg-soft hover:bg-ink-600 disabled:opacity-50 sm:h-9 sm:w-9"
             >
               <UserPlus size={16} aria-hidden="true" />
             </button>
@@ -574,9 +597,14 @@ export function DirectMessages() {
         </div>
       </aside>
 
-      <main className="flex min-w-0 flex-1 flex-col">
+      <main className={`${selectedFriend ? 'flex' : 'hidden md:flex'} min-w-0 flex-1 flex-col`}>
         {selectedFriend ? (
-          <Conversation friend={selectedFriend} messages={messages} isLoaded={loaded} />
+          <Conversation
+            friend={selectedFriend}
+            messages={messages}
+            isLoaded={loaded}
+            onBackToList={() => selectConversation(null)}
+          />
         ) : (
           <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">
             <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-nexus-400/20 bg-nexus-500/10 text-nexus-300">

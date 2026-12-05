@@ -404,9 +404,16 @@ function UserPanel() {
 interface ChannelSidebarProps {
   server: ServerDetails | null;
   onCreateChannel: (type: ChannelType) => void;
+  className?: string;
+  onSelectChannel?: () => void;
 }
 
-export function ChannelSidebar({ server, onCreateChannel }: ChannelSidebarProps) {
+export function ChannelSidebar({
+  server,
+  onCreateChannel,
+  className,
+  onSelectChannel,
+}: ChannelSidebarProps) {
   const me = useAppStore((s) => s.me);
   const activeChannelId = useAppStore((s) => s.activeChannelId);
   const selectChannel = useAppStore((s) => s.selectChannel);
@@ -441,7 +448,7 @@ export function ChannelSidebar({ server, onCreateChannel }: ChannelSidebarProps)
             title={title}
             aria-label={title}
             onClick={() => onCreateChannel(type)}
-            className="flex h-[22px] w-[22px] cursor-pointer items-center justify-center rounded-md text-fg-muted transition duration-150 ease-out hover:bg-ink-750 hover:text-fg"
+            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-md text-fg-muted transition duration-150 ease-out hover:bg-ink-750 hover:text-fg md:h-[22px] md:w-[22px]"
           >
             <Plus size={14} aria-hidden="true" />
           </button>
@@ -451,7 +458,12 @@ export function ChannelSidebar({ server, onCreateChannel }: ChannelSidebarProps)
   }
 
   return (
-    <aside className="flex w-[248px] shrink-0 flex-col overflow-hidden rounded-2xl border border-line bg-ink-850 shadow-panel">
+    <aside
+      className={
+        className ??
+        'flex w-[248px] shrink-0 flex-col overflow-hidden rounded-2xl border border-line bg-ink-850 shadow-panel'
+      }
+    >
       {server ? (
         <>
           <ServerHeader server={server} isOwner={isOwner} />
@@ -466,7 +478,7 @@ export function ChannelSidebar({ server, onCreateChannel }: ChannelSidebarProps)
                   return (
                     <li
                       key={channel.id}
-                      className={`group relative flex h-[34px] items-center rounded-[10px] px-2.5 text-sm transition duration-150 ease-out ${
+                      className={`group relative flex h-11 items-center rounded-[10px] px-2.5 text-sm transition duration-150 ease-out md:h-[34px] ${
                         isSelected
                           ? 'bg-ink-700 font-medium text-fg'
                           : isUnread
@@ -482,7 +494,10 @@ export function ChannelSidebar({ server, onCreateChannel }: ChannelSidebarProps)
                       )}
                       <button
                         type="button"
-                        onClick={() => selectChannel(channel.id)}
+                        onClick={() => {
+                          selectChannel(channel.id);
+                          onSelectChannel?.();
+                        }}
                         className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left"
                       >
                         <Hash
@@ -524,7 +539,7 @@ export function ChannelSidebar({ server, onCreateChannel }: ChannelSidebarProps)
                   return (
                     <li key={channel.id}>
                       <div
-                        className={`group relative flex h-[34px] items-center rounded-[10px] px-2.5 text-sm transition duration-150 ease-out ${
+                        className={`group relative flex h-11 items-center rounded-[10px] px-2.5 text-sm transition duration-150 ease-out md:h-[34px] ${
                           isSelected
                             ? 'bg-ink-700 font-medium text-fg'
                             : 'font-medium text-fg-muted hover:bg-ink-750 hover:text-fg-soft'
@@ -543,6 +558,7 @@ export function ChannelSidebar({ server, onCreateChannel }: ChannelSidebarProps)
                           }
                           onClick={() => {
                             selectChannel(channel.id);
+                            onSelectChannel?.();
                             void joinVoiceChannel(server.id, channel.id, channel.name);
                           }}
                           className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left disabled:cursor-not-allowed disabled:opacity-50"
