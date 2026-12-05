@@ -25,6 +25,7 @@ import {
   toggleMicrophoneMute,
   toggleScreenShare,
 } from '../../services/voice';
+import { cancelAssistance, requestAssistance } from '../../services/socket';
 import { useAppStore, type ScreenFps, type ScreenResolution } from '../../store/useAppStore';
 import { useSettings, type NoiseSuppressionMode } from '../../store/useSettings';
 import { Avatar } from '../Avatar';
@@ -150,6 +151,8 @@ export function VoiceStage({ server, channel }: { server: ServerDetails; channel
   const screenFps = useAppStore((s) => s.screenFps);
   const voiceError = useAppStore((s) => s.voiceError);
   const voiceParticipants = useAppStore((s) => s.voiceParticipants);
+  const outgoingAssistanceRequest = useAppStore((s) => s.outgoingAssistanceRequest);
+  const clearOutgoingAssistanceRequest = useAppStore((s) => s.clearOutgoingAssistanceRequest);
   const me = useAppStore((s) => s.me);
   const presence = useAppStore((s) => s.voicePresenceByServer[server.id]);
   const noiseSuppression = useSettings((s) => s.noiseSuppression);
@@ -292,6 +295,33 @@ export function VoiceStage({ server, channel }: { server: ServerDetails; channel
     }
   }
 
+  const currentAssistanceRequest =
+    outgoingAssistanceRequest?.serverId === server.id &&
+    outgoingAssistanceRequest.channelId === channel.id
+      ? outgoingAssistanceRequest
+      : null;
+
+  async function askForAssistance(userId: string, nickname: string): Promise<void> {
+    const result = await requestAssistance(userId, nickname, server.id, channel.id);
+    if (!result.ok) {
+      useAppStore.getState().setVoiceError(result.error ?? 'Não foi possível pedir assistência.');
+    } else {
+      useAppStore.getState().setVoiceError(null);
+    }
+  }
+
+  async function stopAssistanceRequest(): Promise<void> {
+    if (!currentAssistanceRequest) return;
+    if (currentAssistanceRequest.status !== 'pending') {
+      clearOutgoingAssistanceRequest(currentAssistanceRequest.requestId);
+      return;
+    }
+    const result = await cancelAssistance(currentAssistanceRequest.requestId);
+    if (!result.ok) {
+      useAppStore.getState().setVoiceError(result.error ?? 'Não foi possível cancelar o pedido.');
+    }
+  }
+
   return (
     // @container: o tamanho da barra depende da largura do painel, não da janela
     // (com a lista de membros aberta, o painel fica estreito mesmo em janela grande).
@@ -339,8 +369,38 @@ export function VoiceStage({ server, channel }: { server: ServerDetails; channel
           </div>
         )}
 
+        {currentAssistanceRequest && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-nexus-400/25 bg-nexus-500/10 px-3 py-2.5 text-xs text-fg-soft"
+          >
+            <span>
+              {currentAssistanceRequest.status === 'pending'
+                ? `Pedido enviado para ${currentAssistanceRequest.targetNickname}. Aguardando resposta...`
+                : currentAssistanceRequest.status === 'approved'
+                  ? `${currentAssistanceRequest.targetNickname} aprovou. Você poderá assistir quando a tela for compartilhada na chamada; todos os participantes poderão vê-la.`
+                  : currentAssistanceRequest.status === 'declined'
+                    ? `${currentAssistanceRequest.targetNickname} recusou o pedido.`
+                    : currentAssistanceRequest.status === 'expired'
+                      ? 'O pedido de assistência expirou.'
+                      : 'O pedido de assistência foi cancelado.'}
+            </span>
+            <button
+              type="button"
+              onClick={() => void stopAssistanceRequest()}
+              className="cursor-pointer rounded-lg border border-line bg-ink-750 px-2.5 py-1.5 font-semibold text-fg-soft hover:bg-ink-700 hover:text-fg"
+            >
+              {currentAssistanceRequest.status === 'pending' ? 'Cancelar pedido' : 'Fechar'}
+            </button>
+          </div>
+        )}
+
         <div className="flex flex-1 items-center">
-          <VideoGrid serverId={server.id} />
+          <VideoGrid
+            serverId={server.id}
+            assistanceRequestPending={currentAssistanceRequest?.status === 'pending'}
+            onRequestAssistance={(userId, nickname) => void askForAssistance(userId, nickname)}
+          />
         </div>
       </div>
 

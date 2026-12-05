@@ -160,6 +160,17 @@ export interface VoiceTokenPayload {
   serverId: string;
 }
 
+export interface AssistanceRequest {
+  requestId: string;
+  requesterId: string;
+  requesterNickname: string;
+  serverId: string;
+  channelId: string;
+  expiresAt: number;
+}
+
+export type AssistanceEndReason = 'expired' | 'cancelled';
+
 export interface VoicePresenceUser {
   userId: string;
   nickname: string;
@@ -206,6 +217,15 @@ export interface ServerToClientEvents {
     nickname: string;
   }) => void;
   'presence:updated': (payload: { serverId: string; users: VoicePresenceUser[] }) => void;
+  'assistance:request': (payload: AssistanceRequest) => void;
+  'assistance:response': (payload: {
+    requestId: string;
+    requesterId: string;
+    serverId: string;
+    channelId: string;
+    approved: boolean;
+  }) => void;
+  'assistance:ended': (payload: { requestId: string; reason: AssistanceEndReason }) => void;
   'server:error': (payload: { message: string }) => void;
 }
 
@@ -295,6 +315,18 @@ export interface ClientToServerEvents {
   }) => void;
   'presence:leave_voice': () => void;
   'presence:activity': (payload: { activity: string | null }) => void;
+  'assistance:request': (
+    payload: { targetUserId: string; serverId: string; channelId: string },
+    ack?: (result: ActionResult<{ requestId: string }>) => void,
+  ) => void;
+  'assistance:respond': (
+    payload: { requestId: string; approved: boolean },
+    ack?: (result: ActionResult) => void,
+  ) => void;
+  'assistance:cancel': (
+    payload: { requestId: string },
+    ack?: (result: ActionResult) => void,
+  ) => void;
   'client:ping': (ack: (ok: boolean) => void) => void;
 }
 

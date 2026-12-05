@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { VoicePresenceUser } from '@nexusvoice/shared';
 import {
+  HandHelping,
   HeadphoneOff,
   LayoutGrid,
   Maximize2,
@@ -279,6 +280,8 @@ interface ParticipantTileProps {
   compact?: boolean;
   /** Põe a tela desta pessoa em destaque. */
   onWatchScreen: () => void;
+  canRequestAssistance: boolean;
+  onRequestAssistance: () => void;
 }
 
 function ParticipantTile({
@@ -290,6 +293,8 @@ function ParticipantTile({
   volume,
   compact = false,
   onWatchScreen,
+  canRequestAssistance,
+  onRequestAssistance,
 }: ParticipantTileProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
@@ -329,8 +334,19 @@ function ParticipantTile({
         />
       )}
 
-      {(participant.isScreenSharing || isDeafened || isMuted) && (
+      {(participant.isScreenSharing || isDeafened || isMuted || canRequestAssistance) && (
         <div className="absolute top-2 right-2 flex flex-wrap justify-end gap-1">
+          {canRequestAssistance && (
+            <button
+              type="button"
+              onClick={onRequestAssistance}
+              title={`Pedir permissão para assistir à tela de ${participant.nickname}`}
+              className="inline-flex h-[22px] cursor-pointer items-center gap-1 rounded-[7px] border border-nexus-400/30 bg-ink-950/65 px-2 text-[11px] font-semibold text-nexus-300 backdrop-blur-md transition duration-150 ease-out hover:bg-nexus-500/30 hover:text-white"
+            >
+              <HandHelping size={12} aria-hidden="true" />
+              <span>Pedir ajuda</span>
+            </button>
+          )}
           {participant.isScreenSharing && (
             <button
               type="button"
@@ -391,9 +407,15 @@ function ParticipantTile({
 
 interface VideoGridProps {
   serverId: string;
+  assistanceRequestPending: boolean;
+  onRequestAssistance: (userId: string, nickname: string) => void;
 }
 
-export function VideoGrid({ serverId }: VideoGridProps) {
+export function VideoGrid({
+  serverId,
+  assistanceRequestPending,
+  onRequestAssistance,
+}: VideoGridProps) {
   const voiceParticipants = useAppStore((state) => state.voiceParticipants);
   const speakingUserIds = useAppStore((state) => state.speakingUserIds);
   const participantVolumes = useAppStore((state) => state.participantVolumes);
@@ -495,6 +517,12 @@ export function VideoGrid({ serverId }: VideoGridProps) {
               isDeafened={personDeafened}
               volume={volume}
               compact={Boolean(focusedSharer)}
+              canRequestAssistance={
+                !participant.isLocal && !participant.isScreenSharing && !assistanceRequestPending
+              }
+              onRequestAssistance={() =>
+                onRequestAssistance(participant.userId, participant.nickname)
+              }
               onWatchScreen={() => {
                 watchScreen(participant.userId);
                 setScreenLayout('single');

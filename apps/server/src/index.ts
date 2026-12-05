@@ -1,4 +1,5 @@
 import './env.js';
+import { randomUUID } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import cors from '@fastify/cors';
@@ -6,6 +7,8 @@ import multipart from '@fastify/multipart';
 import { Server as SocketIOServer, type Socket } from 'socket.io';
 import {
   LIMITS,
+  type AssistanceEndReason,
+  type AssistanceRequest,
   type ClientToServerEvents,
   type HealthResponse,
   type PublicUser,
@@ -100,6 +103,8 @@ const PORT = Number(process.env.PORT ?? 3001);
 // Atrás do Caddy (servidor na nuvem) o certo é ouvir só em 127.0.0.1.
 const HOST = process.env.HOST?.trim() || '0.0.0.0';
 const TYPING_THROTTLE_MS = 2500;
+const ASSISTANCE_REQUEST_TTL_MS = 60_000;
+const ASSISTANCE_REQUEST_COOLDOWN_MS = 15_000;
 
 /**
  * Atrás de um proxy (Caddy), todos os pedidos chegam de 127.0.0.1 e o IP real
@@ -183,6 +188,14 @@ const io = new SocketIOServer<ClientToServerEvents, ServerToClientEvents, object
 const socketsByUser = new Map<string, Set<string>>();
 const activityBySocket = new Map<string, string | null>();
 const lastTypingBySocket = new Map<string, number>();
+const lastAssistanceRequestByUser = new Map<string, number>();
+
+interface PendingAssistanceRequest extends AssistanceRequest {
+  targetUserId: string;
+  timer: ReturnType<typeof setTimeout>;
+}
+
+const pendingAssistanceRequests = new Map<string, PendingAssistanceRequest>();
 
 const memberStatus: MemberStatusLookup = (userId) => {
   const sockets = socketsByUser.get(userId);
@@ -214,6 +227,46 @@ function broadcastServerUpdate(serverId: string): void {
 function broadcastVoicePresence(serverId: string): void {
   const users = getVoicePresenceForServer(serverId);
   io.to(serverRoom(serverId)).emit('presence:updated', { serverId, users });
+}
+
+function finishAssistanceRequest(
+  request: PendingAssistanceRequest,
+  reason: AssistanceEndReason,
+): void {
+  clearTimeout(request.timer);
+  pendingAssistanceRequests.delete(request.requestId);
+  io.to(userRoom(request.requesterId))
+    .to(userRoom(request.targetUserId))
+    .emit('assistance:ended', { requestId: request.requestId, reason });
+}
+
+function cancelAssistanceRequestsForParticipant(
+  userId: string,
+  serverId?: string,
+  channelId?: string,
+): void {
+  for (const request of pendingAssistanceRequests.values()) {
+    const isParticipant = request.requesterId === userId || request.targetUserId === userId;
+    if (
+      isParticipant &&
+      (!serverId || request.serverId === serverId) &&
+      (!channelId || request.channelId === channelId)
+    ) {
+      finishAssistanceRequest(request, 'cancelled');
+    }
+  }
+}
+
+function cancelAssistanceRequestsForServer(serverId: string): void {
+  for (const request of pendingAssistanceRequests.values()) {
+    if (request.serverId === serverId) finishAssistanceRequest(request, 'cancelled');
+  }
+}
+
+function cancelAssistanceRequestsForChannel(channelId: string): void {
+  for (const request of pendingAssistanceRequests.values()) {
+    if (request.channelId === channelId) finishAssistanceRequest(request, 'cancelled');
+  }
 }
 
 function broadcastUserServers(userId: string): void {
@@ -358,6 +411,7 @@ io.on('connection', (socket: AppSocket) => {
     }
     const result = leaveServer(payload.serverId, userId);
     if (result.ok) {
+      cancelAssistanceRequestsForParticipant(userId, payload.serverId);
       io.in(userRoom(userId)).socketsLeave(serverRoom(payload.serverId));
       if (removeUserFromServerVoice(userId, payload.serverId)) {
         broadcastVoicePresence(payload.serverId);
@@ -374,6 +428,7 @@ io.on('connection', (socket: AppSocket) => {
     }
     const result = deleteServer(payload.serverId, userId);
     if (result.ok) {
+      cancelAssistanceRequestsForServer(payload.serverId);
       clearVoicePresenceForServer(payload.serverId);
       const room = serverRoom(payload.serverId);
       io.to(room).emit('server:deleted', { serverId: payload.serverId });
@@ -413,6 +468,7 @@ io.on('connection', (socket: AppSocket) => {
     }
     const result = deleteChannel(payload.serverId, payload.channelId, userId);
     if (result.ok) {
+      cancelAssistanceRequestsForChannel(payload.channelId);
       const affectedServer = clearVoicePresenceForChannel(payload.channelId);
       if (affectedServer) {
         broadcastVoicePresence(affectedServer);
@@ -640,6 +696,11 @@ io.on('connection', (socket: AppSocket) => {
       payload.isMuted,
       payload.isDeafened,
     );
+    if (result.ok) {
+      for (const removedChannelId of removedChannelIds) {
+        cancelAssistanceRequestsForParticipant(userId, undefined, removedChannelId);
+      }
+    }
     for (const removedChannelId of removedChannelIds) {
       clearModeratorMute(removedChannelId, userId);
     }
@@ -657,9 +718,147 @@ io.on('connection', (socket: AppSocket) => {
     }
   });
 
+  socket.on('assistance:request', (payload, ack) => {
+    if (
+      !payload ||
+      typeof payload.targetUserId !== 'string' ||
+      typeof payload.serverId !== 'string' ||
+      typeof payload.channelId !== 'string' ||
+      payload.targetUserId === userId ||
+      payload.serverId.length > 128 ||
+      payload.channelId.length > 128
+    ) {
+      ack?.({ ok: false, error: 'Pedido de assistência inválido.' });
+      return;
+    }
+
+    const voiceUsers = getVoicePresenceForServer(payload.serverId);
+    const requester = voiceUsers.find(
+      (entry) => entry.userId === userId && entry.channelId === payload.channelId,
+    );
+    const target = voiceUsers.find(
+      (entry) => entry.userId === payload.targetUserId && entry.channelId === payload.channelId,
+    );
+    if (!requester || !target) {
+      ack?.({ ok: false, error: 'Vocês precisam estar na mesma chamada para pedir assistência.' });
+      return;
+    }
+
+    const now = Date.now();
+    const lastRequestAt = lastAssistanceRequestByUser.get(userId) ?? 0;
+    const lastTargetRequestAt = lastAssistanceRequestByUser.get(payload.targetUserId) ?? 0;
+    if (
+      now - lastRequestAt < ASSISTANCE_REQUEST_COOLDOWN_MS ||
+      now - lastTargetRequestAt < ASSISTANCE_REQUEST_COOLDOWN_MS
+    ) {
+      ack?.({ ok: false, error: 'Aguarde alguns segundos antes de enviar outro pedido.' });
+      return;
+    }
+    if (
+      Array.from(pendingAssistanceRequests.values()).some(
+        (request) =>
+          request.requesterId === userId ||
+          request.targetUserId === userId ||
+          request.requesterId === payload.targetUserId ||
+          request.targetUserId === payload.targetUserId,
+      )
+    ) {
+      ack?.({ ok: false, error: 'Uma das pessoas já tem um pedido de assistência pendente.' });
+      return;
+    }
+
+    const user = currentUser(socket);
+    if (!user) {
+      ack?.({ ok: false, error: 'Sua sessão expirou. Entre de novo.' });
+      return;
+    }
+
+    const requestId = randomUUID();
+    const request: PendingAssistanceRequest = {
+      requestId,
+      requesterId: userId,
+      requesterNickname: user.displayName,
+      targetUserId: payload.targetUserId,
+      serverId: payload.serverId,
+      channelId: payload.channelId,
+      expiresAt: now + ASSISTANCE_REQUEST_TTL_MS,
+      timer: setTimeout(() => {
+        const pending = pendingAssistanceRequests.get(requestId);
+        if (pending) finishAssistanceRequest(pending, 'expired');
+      }, ASSISTANCE_REQUEST_TTL_MS),
+    };
+    pendingAssistanceRequests.set(requestId, request);
+    lastAssistanceRequestByUser.set(userId, now);
+    lastAssistanceRequestByUser.set(payload.targetUserId, now);
+    io.to(userRoom(payload.targetUserId)).emit('assistance:request', {
+      requestId,
+      requesterId: userId,
+      requesterNickname: user.displayName,
+      serverId: payload.serverId,
+      channelId: payload.channelId,
+      expiresAt: request.expiresAt,
+    });
+    ack?.({ ok: true, data: { requestId } });
+  });
+
+  socket.on('assistance:respond', (payload, ack) => {
+    if (
+      !payload ||
+      typeof payload.requestId !== 'string' ||
+      typeof payload.approved !== 'boolean'
+    ) {
+      ack?.({ ok: false, error: 'Resposta ao pedido inválida.' });
+      return;
+    }
+
+    const request = pendingAssistanceRequests.get(payload.requestId);
+    if (!request || request.targetUserId !== userId) {
+      ack?.({ ok: false, error: 'Este pedido não está mais disponível.' });
+      return;
+    }
+    const voiceUsers = getVoicePresenceForServer(request.serverId);
+    const requesterStillPresent = voiceUsers.some(
+      (entry) => entry.userId === request.requesterId && entry.channelId === request.channelId,
+    );
+    const targetStillPresent = voiceUsers.some(
+      (entry) => entry.userId === request.targetUserId && entry.channelId === request.channelId,
+    );
+    if (!requesterStillPresent || !targetStillPresent) {
+      finishAssistanceRequest(request, 'cancelled');
+      ack?.({ ok: false, error: 'A chamada mudou; envie um novo pedido se necessário.' });
+      return;
+    }
+
+    clearTimeout(request.timer);
+    pendingAssistanceRequests.delete(request.requestId);
+    io.to(userRoom(request.requesterId)).emit('assistance:response', {
+      requestId: request.requestId,
+      requesterId: request.requesterId,
+      serverId: request.serverId,
+      channelId: request.channelId,
+      approved: payload.approved,
+    });
+    ack?.({ ok: true });
+  });
+
+  socket.on('assistance:cancel', (payload, ack) => {
+    if (!payload || typeof payload.requestId !== 'string') {
+      ack?.({ ok: false, error: 'Pedido de cancelamento inválido.' });
+      return;
+    }
+    const request = pendingAssistanceRequests.get(payload.requestId);
+    if (!request || request.requesterId !== userId) {
+      ack?.({ ok: false, error: 'Este pedido não pode mais ser cancelado.' });
+      return;
+    }
+    finishAssistanceRequest(request, 'cancelled');
+    ack?.({ ok: true });
+  });
+
   socket.on('presence:leave_voice', () => {
     const left = leaveVoicePresence(socket.id);
     if (left) {
+      cancelAssistanceRequestsForParticipant(userId, left.serverId, left.channelId);
       clearModeratorMute(left.channelId, userId);
       broadcastVoicePresence(left.serverId);
     }
@@ -684,11 +883,18 @@ io.on('connection', (socket: AppSocket) => {
     lastTypingBySocket.delete(socket.id);
     activityBySocket.delete(socket.id);
     const left = leaveVoicePresence(socket.id);
+    if (left) {
+      cancelAssistanceRequestsForParticipant(userId, left.serverId, left.channelId);
+    }
 
     const userSockets = socketsByUser.get(userId);
     userSockets?.delete(socket.id);
     const nowOffline = !userSockets || userSockets.size === 0;
-    if (nowOffline) socketsByUser.delete(userId);
+    if (nowOffline) {
+      socketsByUser.delete(userId);
+      lastAssistanceRequestByUser.delete(userId);
+      cancelAssistanceRequestsForParticipant(userId);
+    }
 
     fastify.log.info({ socketId: socket.id, reason }, 'Conta desconectada');
 
@@ -1003,6 +1209,11 @@ fastify.patch<{ Params: { serverId: string; userId: string }; Body: { isAdmin?: 
           request.params.userId,
         );
         for (const channelId of channelIds) {
+          cancelAssistanceRequestsForParticipant(
+            request.params.userId,
+            request.params.serverId,
+            channelId,
+          );
           if (removeUserFromVoiceChannel(request.params.userId, channelId)) {
             broadcastVoicePresence(request.params.serverId);
           }
@@ -1065,6 +1276,7 @@ fastify.delete<{ Params: { serverId: string; userId: string } }>(
     const result = removeServerMember(request.params.serverId, request.params.userId);
     if (!result.ok) return reply.code(404).send(result);
 
+    cancelAssistanceRequestsForParticipant(request.params.userId, request.params.serverId);
     if (removeUserFromServerVoice(request.params.userId, request.params.serverId)) {
       broadcastVoicePresence(request.params.serverId);
     }

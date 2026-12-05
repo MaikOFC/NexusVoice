@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ChannelType } from '@nexusvoice/shared';
 import { Hash, Users, Volume2, WifiOff, X } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
+import { AssistanceRequestDialog } from './AssistanceRequestDialog';
 import { ChannelModal } from './ChannelModal';
 import { ChatPanel } from './ChatPanel';
 import { DirectMessages } from './DirectMessages';
@@ -167,6 +168,7 @@ export function WorkspaceLayout() {
       )}
       <ProfileCard onOpenDirectMessages={() => setDirectMessagesOpen(true)} />
       <SettingsModal />
+      <AssistanceRequestDialog />
     </div>
   );
 }

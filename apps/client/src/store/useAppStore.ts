@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type {
+  AssistanceRequest,
   ChatMessage,
   FriendContact,
   FriendRequest,
@@ -16,6 +17,16 @@ export type ScreenResolution = '720p' | '1080p';
 export type ScreenFps = 30 | 60;
 /** Uma tela compartilhada por vez, com abas para trocar, ou todas lado a lado. */
 export type ScreenLayout = 'single' | 'all';
+export type AssistanceStatus = 'pending' | 'approved' | 'declined' | 'expired' | 'cancelled';
+
+export interface OutgoingAssistanceRequest {
+  requestId: string;
+  targetUserId: string;
+  targetNickname: string;
+  serverId: string;
+  channelId: string;
+  status: AssistanceStatus;
+}
 
 export interface VoiceParticipantInfo {
   userId: string;
@@ -213,6 +224,8 @@ interface AppState {
   selectedAudioInputId: string;
   selectedAudioOutputId: string;
   voicePresenceByServer: Record<string, VoicePresenceUser[]>;
+  incomingAssistanceRequest: AssistanceRequest | null;
+  outgoingAssistanceRequest: OutgoingAssistanceRequest | null;
 
   gameActivity: string | null;
   updateStatus: UpdateStatus | null;
@@ -278,6 +291,12 @@ interface AppState {
   setSelectedAudioInputId: (deviceId: string) => void;
   setSelectedAudioOutputId: (deviceId: string) => void;
   setServerVoicePresence: (serverId: string, users: VoicePresenceUser[]) => void;
+  setIncomingAssistanceRequest: (request: AssistanceRequest | null) => void;
+  clearIncomingAssistanceRequest: (requestId?: string) => void;
+  setOutgoingAssistanceRequest: (request: OutgoingAssistanceRequest | null) => void;
+  setOutgoingAssistanceStatus: (requestId: string, status: AssistanceStatus) => void;
+  clearOutgoingAssistanceRequest: (requestId?: string) => void;
+  resetAssistance: () => void;
   setVoiceError: (message: string | null) => void;
   resetVoiceState: (errorMessage?: string | null) => void;
 
@@ -352,6 +371,8 @@ export const useAppStore = create<AppState>((set) => ({
   selectedAudioInputId: getSavedAudioInputId(),
   selectedAudioOutputId: getSavedAudioOutputId(),
   voicePresenceByServer: {},
+  incomingAssistanceRequest: null,
+  outgoingAssistanceRequest: null,
 
   gameActivity: null,
   updateStatus: null,
@@ -407,6 +428,8 @@ export const useAppStore = create<AppState>((set) => ({
       friendRequests: [],
       ...emptyVoiceState,
       voicePresenceByServer: {},
+      incomingAssistanceRequest: null,
+      outgoingAssistanceRequest: null,
       profileCard: null,
       settingsOpen: false,
     }),
@@ -663,6 +686,27 @@ export const useAppStore = create<AppState>((set) => ({
     set((state) => ({
       voicePresenceByServer: { ...state.voicePresenceByServer, [serverId]: users },
     })),
+  setIncomingAssistanceRequest: (incomingAssistanceRequest) => set({ incomingAssistanceRequest }),
+  clearIncomingAssistanceRequest: (requestId) =>
+    set((state) =>
+      !requestId || state.incomingAssistanceRequest?.requestId === requestId
+        ? { incomingAssistanceRequest: null }
+        : state,
+    ),
+  setOutgoingAssistanceRequest: (outgoingAssistanceRequest) => set({ outgoingAssistanceRequest }),
+  setOutgoingAssistanceStatus: (requestId, status) =>
+    set((state) =>
+      state.outgoingAssistanceRequest?.requestId === requestId
+        ? { outgoingAssistanceRequest: { ...state.outgoingAssistanceRequest, status } }
+        : state,
+    ),
+  clearOutgoingAssistanceRequest: (requestId) =>
+    set((state) =>
+      !requestId || state.outgoingAssistanceRequest?.requestId === requestId
+        ? { outgoingAssistanceRequest: null }
+        : state,
+    ),
+  resetAssistance: () => set({ incomingAssistanceRequest: null, outgoingAssistanceRequest: null }),
   setVoiceError: (message) => set({ voiceError: message }),
   resetVoiceState: (errorMessage = null) => set({ ...emptyVoiceState, voiceError: errorMessage }),
 

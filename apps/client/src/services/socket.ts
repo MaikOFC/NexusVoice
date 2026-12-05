@@ -115,6 +115,31 @@ function registerListeners(s: AppSocket): void {
     useAppStore.getState().setServerVoicePresence(serverId, users);
   });
 
+  s.on('assistance:request', (request) => {
+    const state = useAppStore.getState();
+    if (
+      state.me &&
+      request.requesterId !== state.me.id &&
+      state.voiceServerId === request.serverId &&
+      state.voiceChannelId === request.channelId
+    ) {
+      state.setIncomingAssistanceRequest(request);
+    }
+  });
+
+  s.on('assistance:response', ({ requestId, requesterId, approved }) => {
+    const state = useAppStore.getState();
+    if (state.me?.id === requesterId) {
+      state.setOutgoingAssistanceStatus(requestId, approved ? 'approved' : 'declined');
+    }
+  });
+
+  s.on('assistance:ended', ({ requestId, reason }) => {
+    const state = useAppStore.getState();
+    state.clearIncomingAssistanceRequest(requestId);
+    state.setOutgoingAssistanceStatus(requestId, reason);
+  });
+
   s.on('server:error', ({ message }) => {
     useAppStore.getState().setError(message);
   });
@@ -135,6 +160,7 @@ function registerListeners(s: AppSocket): void {
 
   s.on('disconnect', (reason) => {
     if (reason === 'io client disconnect') return;
+    useAppStore.getState().resetAssistance();
     // O Socket.IO tenta reconectar sozinho. A tela continua igual, só aparece o aviso.
     useAppStore.getState().setReconnecting();
     if (reason === 'io server disconnect') {
@@ -445,4 +471,48 @@ export function emitUpdateVoicePresence(patch: {
 
 export function emitLeaveVoicePresence(): void {
   if (socket?.connected) socket.emit('presence:leave_voice');
+  useAppStore.getState().resetAssistance();
+}
+
+export async function requestAssistance(
+  targetUserId: string,
+  targetNickname: string,
+  serverId: string,
+  channelId: string,
+): Promise<ActionResult<{ requestId: string }>> {
+  const result = await emitWithAck<{ requestId: string }>((s, ack) =>
+    s.emit('assistance:request', { targetUserId, serverId, channelId }, ack),
+  );
+  if (result.ok && result.data) {
+    useAppStore.getState().setOutgoingAssistanceRequest({
+      requestId: result.data.requestId,
+      targetUserId,
+      targetNickname,
+      serverId,
+      channelId,
+      status: 'pending',
+    });
+  }
+  return result;
+}
+
+export async function respondToAssistance(
+  requestId: string,
+  approved: boolean,
+): Promise<ActionResult> {
+  const result = await emitWithAck<undefined>((s, ack) =>
+    s.emit('assistance:respond', { requestId, approved }, ack),
+  );
+  if (result.ok) useAppStore.getState().clearIncomingAssistanceRequest(requestId);
+  return result;
+}
+
+export async function cancelAssistance(requestId: string): Promise<ActionResult> {
+  const result = await emitWithAck<undefined>((s, ack) =>
+    s.emit('assistance:cancel', { requestId }, ack),
+  );
+  if (result.ok) {
+    useAppStore.getState().setOutgoingAssistanceStatus(requestId, 'cancelled');
+  }
+  return result;
 }
