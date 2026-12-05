@@ -90,6 +90,13 @@ function registerListeners(s: AppSocket): void {
     useAppStore.getState().removeServer(serverId);
   });
 
+  s.on('server:removed', ({ serverId }) => {
+    if (useAppStore.getState().voiceServerId === serverId) {
+      void leaveVoiceChannel();
+    }
+    useAppStore.getState().removeServer(serverId);
+  });
+
   s.on('message:new', ({ message }) => handleIncomingMessage(message));
   s.on('dm:new', ({ message }) => handleIncomingMessage(message));
   s.on('friends:updated', ({ friends, requests }) =>

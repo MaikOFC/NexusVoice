@@ -41,7 +41,7 @@ export function joinVoicePresence(
   channelId: string,
   isMuted: boolean,
   isDeafened: boolean,
-): { result: ActionResult; affectedServerIds: string[] } {
+): { result: ActionResult; affectedServerIds: string[]; removedChannelIds: string[] } {
   const channel = db
     .prepare('SELECT id, server_id, type, is_private FROM channels WHERE id = ?')
     .get(channelId) as ChannelLookupRow | undefined;
@@ -50,6 +50,7 @@ export function joinVoicePresence(
     return {
       result: { ok: false, error: 'Canal de voz não encontrado.' },
       affectedServerIds: [],
+      removedChannelIds: [],
     };
   }
 
@@ -58,28 +59,33 @@ export function joinVoicePresence(
     return {
       result: { ok: false, error: 'Você não é membro deste servidor.' },
       affectedServerIds: [],
+      removedChannelIds: [],
     };
   }
   if (channel.is_private === 1 && !canAccessPrivateVoiceChannel(channel.server_id, userId)) {
     return {
       result: { ok: false, error: 'Apenas administradores podem entrar neste canal privado.' },
       affectedServerIds: [],
+      removedChannelIds: [],
     };
   }
 
   const affected = new Set<string>();
+  const removedChannelIds: string[] = [];
 
   // A mesma conta só fica em um canal de voz por vez, mesmo com duas janelas abertas.
   for (const [otherSocket, entry] of voiceBySocket.entries()) {
     if (entry.userId === userId && otherSocket !== socketId) {
       voiceBySocket.delete(otherSocket);
       affected.add(entry.serverId);
+      removedChannelIds.push(entry.channelId);
     }
   }
 
   const previous = voiceBySocket.get(socketId);
   if (previous) {
     affected.add(previous.serverId);
+    removedChannelIds.push(previous.channelId);
   }
 
   voiceBySocket.set(socketId, {
@@ -89,6 +95,7 @@ export function joinVoicePresence(
     serverId: channel.server_id,
     channelId: channel.id,
     isMuted,
+    isModeratedMuted: false,
     isDeafened,
     isCameraOn: false,
     isScreenSharing: false,
@@ -98,6 +105,7 @@ export function joinVoicePresence(
   return {
     result: { ok: true },
     affectedServerIds: Array.from(affected),
+    removedChannelIds,
   };
 }
 
@@ -117,7 +125,11 @@ export function updateVoicePresence(
 
   voiceBySocket.set(socketId, {
     ...current,
-    isMuted: typeof patch.isMuted === 'boolean' ? patch.isMuted : current.isMuted,
+    isMuted: current.isModeratedMuted
+      ? true
+      : typeof patch.isMuted === 'boolean'
+        ? patch.isMuted
+        : current.isMuted,
     isDeafened: typeof patch.isDeafened === 'boolean' ? patch.isDeafened : current.isDeafened,
     isCameraOn: typeof patch.isCameraOn === 'boolean' ? patch.isCameraOn : current.isCameraOn,
     isScreenSharing:
@@ -125,6 +137,21 @@ export function updateVoicePresence(
   });
 
   return current.serverId;
+}
+
+export function updateVoicePresenceMute(
+  serverId: string,
+  userId: string,
+  isModeratedMuted: boolean,
+  isMuted: boolean,
+): boolean {
+  let changed = false;
+  for (const [socketId, entry] of voiceBySocket.entries()) {
+    if (entry.serverId !== serverId || entry.userId !== userId) continue;
+    voiceBySocket.set(socketId, { ...entry, isMuted, isModeratedMuted });
+    changed = true;
+  }
+  return changed;
 }
 
 /** Atualiza nome e avatar de quem está em chamada depois de uma mudança no perfil. */
@@ -145,13 +172,15 @@ export function refreshVoicePresenceUser(userId: string): string[] {
   return Array.from(affected);
 }
 
-export function leaveVoicePresence(socketId: string): string | null {
+export function leaveVoicePresence(
+  socketId: string,
+): { serverId: string; channelId: string } | null {
   const existing = voiceBySocket.get(socketId);
   if (!existing) {
     return null;
   }
   voiceBySocket.delete(socketId);
-  return existing.serverId;
+  return { serverId: existing.serverId, channelId: existing.channelId };
 }
 
 /** Tira uma pessoa da voz de um servidor (por exemplo, quando ela sai do servidor). */

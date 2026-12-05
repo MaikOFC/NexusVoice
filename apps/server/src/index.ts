@@ -44,7 +44,13 @@ import {
   searchUsers,
 } from './directMessages.js';
 import { buildLinkPreviews } from './linkPreview.js';
-import { createVoiceTokenForMember, evictFromPrivateVoiceChannels } from './livekit.js';
+import {
+  clearModeratorMute,
+  createVoiceTokenForMember,
+  evictFromPrivateVoiceChannels,
+  evictFromVoiceChannels,
+  setVoiceParticipantMuted,
+} from './livekit.js';
 import {
   clearVoicePresenceForChannel,
   clearVoicePresenceForServer,
@@ -55,11 +61,14 @@ import {
   refreshVoicePresenceUser,
   removeUserFromServerVoice,
   removeUserFromVoiceChannel,
+  updateVoicePresenceMute,
   updateVoicePresence,
 } from './presence.js';
 import {
   createChannel,
   createServer,
+  canManageServer,
+  canModerateServerMember,
   deleteChannel,
   deleteServer,
   getDiscoverableServers,
@@ -69,6 +78,7 @@ import {
   joinServerById,
   joinServerByInvite,
   leaveServer,
+  removeServerMember,
   renameServer,
   syncMemberNickname,
   type MemberStatusLookup,
@@ -623,13 +633,16 @@ io.on('connection', (socket: AppSocket) => {
       ack?.({ ok: false, error: 'Dados de presença inválidos.' });
       return;
     }
-    const { result, affectedServerIds } = joinVoicePresence(
+    const { result, affectedServerIds, removedChannelIds } = joinVoicePresence(
       socket.id,
       userId,
       payload.channelId,
       payload.isMuted,
       payload.isDeafened,
     );
+    for (const removedChannelId of removedChannelIds) {
+      clearModeratorMute(removedChannelId, userId);
+    }
     for (const serverId of affectedServerIds) {
       broadcastVoicePresence(serverId);
     }
@@ -645,9 +658,10 @@ io.on('connection', (socket: AppSocket) => {
   });
 
   socket.on('presence:leave_voice', () => {
-    const serverId = leaveVoicePresence(socket.id);
-    if (serverId) {
-      broadcastVoicePresence(serverId);
+    const left = leaveVoicePresence(socket.id);
+    if (left) {
+      clearModeratorMute(left.channelId, userId);
+      broadcastVoicePresence(left.serverId);
     }
   });
 
@@ -669,7 +683,7 @@ io.on('connection', (socket: AppSocket) => {
     clearDirectRateLimitForSocket(socket.id);
     lastTypingBySocket.delete(socket.id);
     activityBySocket.delete(socket.id);
-    const leftServerId = leaveVoicePresence(socket.id);
+    const left = leaveVoicePresence(socket.id);
 
     const userSockets = socketsByUser.get(userId);
     userSockets?.delete(socket.id);
@@ -678,8 +692,9 @@ io.on('connection', (socket: AppSocket) => {
 
     fastify.log.info({ socketId: socket.id, reason }, 'Conta desconectada');
 
-    if (leftServerId) {
-      broadcastVoicePresence(leftServerId);
+    if (left) {
+      clearModeratorMute(left.channelId, userId);
+      broadcastVoicePresence(left.serverId);
     }
     broadcastUserServers(userId);
   });
@@ -1008,6 +1023,121 @@ fastify.patch<{ Params: { serverId: string; userId: string }; Body: { isAdmin?: 
     return result;
   },
 );
+
+fastify.delete<{ Params: { serverId: string; userId: string } }>(
+  '/api/servers/:serverId/members/:userId',
+  async (request, reply) => {
+    const requesterId = await requireUser(request, reply);
+    if (!requesterId) return reply;
+
+    const permission = canModerateServerMember(
+      request.params.serverId,
+      requesterId,
+      request.params.userId,
+    );
+    if (!permission.ok) {
+      const statusCode = permission.error === 'Servidor não encontrado.' ? 404 : 403;
+      return reply.code(statusCode).send(permission);
+    }
+
+    const targetInVoice = getVoicePresenceForServer(request.params.serverId).some(
+      (entry) => entry.userId === request.params.userId,
+    );
+    if (targetInVoice) {
+      try {
+        await evictFromVoiceChannels(request.params.serverId, request.params.userId);
+      } catch (error) {
+        fastify.log.error(
+          {
+            err: error,
+            serverId: request.params.serverId,
+            userId: request.params.userId,
+          },
+          'Failed to remove kicked member from voice channels',
+        );
+        return reply.code(502).send({
+          ok: false,
+          error: 'Não foi possível desconectar o membro da chamada; ele não foi removido.',
+        });
+      }
+    }
+
+    const result = removeServerMember(request.params.serverId, request.params.userId);
+    if (!result.ok) return reply.code(404).send(result);
+
+    if (removeUserFromServerVoice(request.params.userId, request.params.serverId)) {
+      broadcastVoicePresence(request.params.serverId);
+    }
+    io.to(userRoom(request.params.userId)).emit('server:removed', {
+      serverId: request.params.serverId,
+    });
+    io.in(userRoom(request.params.userId)).socketsLeave(serverRoom(request.params.serverId));
+    broadcastServerUpdate(request.params.serverId);
+    return result;
+  },
+);
+
+fastify.patch<{
+  Params: { serverId: string; userId: string };
+  Body: { muted?: unknown };
+}>('/api/servers/:serverId/voice/:userId/mute', async (request, reply) => {
+  const requesterId = await requireUser(request, reply);
+  if (!requesterId) return reply;
+  if (typeof request.body?.muted !== 'boolean') {
+    return reply.code(400).send({ ok: false, error: 'Informe se o membro será silenciado.' });
+  }
+
+  const permission = canModerateServerMember(
+    request.params.serverId,
+    requesterId,
+    request.params.userId,
+  );
+  if (!permission.ok) {
+    const statusCode = permission.error === 'Servidor não encontrado.' ? 404 : 403;
+    return reply.code(statusCode).send(permission);
+  }
+
+  let microphoneMuted: boolean;
+  try {
+    microphoneMuted = await setVoiceParticipantMuted(
+      request.params.serverId,
+      request.params.userId,
+      request.body.muted,
+    );
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Erro inesperado.';
+    const expectedErrors = [
+      'Este servidor não tem canais de voz.',
+      'Esse membro não publicou um microfone na chamada.',
+      'Esse membro não está em uma chamada de voz deste servidor.',
+      'Esse microfone não foi silenciado por um administrador.',
+    ];
+    if (!expectedErrors.includes(message)) {
+      fastify.log.error(
+        { err: error, serverId: request.params.serverId, userId: request.params.userId },
+        'Failed to moderate voice participant',
+      );
+    }
+    return reply.code(expectedErrors.includes(message) ? 409 : 502).send({
+      ok: false,
+      error: expectedErrors.includes(message)
+        ? message
+        : 'Não foi possível alterar o microfone deste membro.',
+    });
+  }
+
+  if (
+    updateVoicePresenceMute(
+      request.params.serverId,
+      request.params.userId,
+      request.body.muted,
+      microphoneMuted,
+    )
+  ) {
+    broadcastVoicePresence(request.params.serverId);
+  }
+  return { ok: true, data: { muted: request.body.muted } };
+});
 
 fastify.post('/api/uploads', async (request, reply) => {
   const userId = await requireUser(request, reply);

@@ -276,7 +276,11 @@ function Conversation({
           <div className="truncate text-xs text-fg-muted">@{friend.username}</div>
         </div>
       </header>
-      <div ref={listRef} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto py-4">
+      <div
+        ref={listRef}
+        onScroll={onScroll}
+        className="chat-message-list min-h-0 flex-1 overflow-y-auto py-4"
+      >
         {hasMore && (
           <div className="mb-3 text-center">
             <button

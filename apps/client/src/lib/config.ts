@@ -19,7 +19,7 @@ function defaultServerUrl(): string {
   ) {
     return window.location.origin;
   }
-  return 'http://localhost:3001';
+  return import.meta.env.PROD ? 'https://nexusvoice-maik.duckdns.org' : 'http://localhost:3001';
 }
 
 export const DEFAULT_SERVER_URL = defaultServerUrl();

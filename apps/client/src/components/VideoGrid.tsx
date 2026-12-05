@@ -432,13 +432,12 @@ export function VideoGrid({ serverId }: VideoGridProps) {
     />
   );
 
-  const gridColsClass = focusedSharer
-    ? 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-3'
-    : voiceParticipants.length <= 1
+  const gridColsClass =
+    voiceParticipants.length <= 1
       ? 'max-w-xl mx-auto grid-cols-1'
-      : voiceParticipants.length <= 4
-        ? 'grid-cols-1 md:grid-cols-2'
-        : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3';
+      : voiceParticipants.length === 2
+        ? 'grid-cols-1 @2xl:grid-cols-2'
+        : 'grid-cols-1 @2xl:grid-cols-2 @4xl:grid-cols-3';
 
   return (
     <div className="flex w-full flex-col gap-3">

@@ -167,6 +167,7 @@ export interface VoicePresenceUser {
   serverId: string;
   channelId: string;
   isMuted: boolean;
+  isModeratedMuted: boolean;
   isDeafened: boolean;
   isCameraOn: boolean;
   isScreenSharing: boolean;
@@ -193,6 +194,7 @@ export interface ServerToClientEvents {
   'session:user': (payload: { user: PublicUser }) => void;
   'server:updated': (payload: { server: ServerDetails }) => void;
   'server:deleted': (payload: { serverId: string }) => void;
+  'server:removed': (payload: { serverId: string }) => void;
   'message:new': (payload: { message: ChatMessage }) => void;
   'dm:new': (payload: { message: ChatMessage }) => void;
   'message:updated': (payload: { message: ChatMessage }) => void;

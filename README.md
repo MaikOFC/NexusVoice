@@ -9,7 +9,7 @@ Windows como app de desktop (Tauri) e também no navegador.
 - Voz e vídeo: LiveKit
 - App de desktop: Tauri 2 (`apps/client/src-tauri`)
 
-## Versão mais atualizada 0.7.4 ###
+## Versão mais atualizada 0.7.5 ###
 
 ```powershell
 npm install
@@ -89,3 +89,19 @@ passo está em [docs/SERVIDOR-NA-NUVEM.md](docs/SERVIDOR-NA-NUVEM.md), em
 SERVIDOR HOSPEDADO
 
 https://nexusvoice-maik.duckdns.org/
+
+----startar o servidor---
+
+sudo bash /opt/nexusvoice/scripts/servidor/atualizar.sh
+
+ssh -i "<caminho-da-chave>" ubuntu@nexusvoice-maik.duckdns.org
+
+--------------------------------- Implementações para testar depois -------------------------------
+
+*Ter uma opção para controlar a tela do amigo*
+
+*Adicionar a opção do administrador pode criar canais de voz e texto, poder expulsar e remover alguém do servidor, pode silenciar alguem de uma chamada*
+
+*Implementar para ser utilizado em smartphone, a versão de navegador no iphone*
+
+*quando entra mais de 2 pessaos na call, acaba que não mostra a 3 pessoa, tente arrumar para mostrar quais quer 3 ou mais pessoas que entrarem na call*

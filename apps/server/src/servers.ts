@@ -359,6 +359,61 @@ export function updateServerMemberAdmin(
   return { ok: true, data: details };
 }
 
+export function canManageServer(serverId: string, userId: string): boolean {
+  const membership = db
+    .prepare(
+      `SELECT s.owner_id, m.is_admin FROM servers s
+       JOIN server_members m ON m.server_id = s.id
+       WHERE s.id = ? AND m.user_id = ?`,
+    )
+    .get(serverId, userId) as { owner_id: string; is_admin: number } | undefined;
+  return Boolean(membership && (membership.owner_id === userId || membership.is_admin === 1));
+}
+
+export function canModerateServerMember(
+  serverId: string,
+  requesterId: string,
+  targetUserId: string,
+): ActionResult {
+  const server = db.prepare('SELECT owner_id FROM servers WHERE id = ?').get(serverId) as
+    { owner_id: string } | undefined;
+  if (!server) return { ok: false, error: 'Servidor não encontrado.' };
+  if (requesterId === targetUserId) {
+    return { ok: false, error: 'Você não pode moderar a si mesmo.' };
+  }
+  if (targetUserId === server.owner_id) {
+    return { ok: false, error: 'O dono do servidor não pode ser moderado.' };
+  }
+
+  const memberships = db
+    .prepare(
+      `SELECT user_id, is_admin FROM server_members
+       WHERE server_id = ? AND user_id IN (?, ?)`,
+    )
+    .all(serverId, requesterId, targetUserId) as Array<{ user_id: string; is_admin: number }>;
+  const requester = memberships.find((member) => member.user_id === requesterId);
+  const target = memberships.find((member) => member.user_id === targetUserId);
+  if (!requester || !target) {
+    return { ok: false, error: 'O administrador ou membro não pertence a este servidor.' };
+  }
+  if (server.owner_id !== requesterId && requester.is_admin !== 1) {
+    return { ok: false, error: 'Apenas administradores podem moderar membros.' };
+  }
+  if (server.owner_id !== requesterId && target.is_admin === 1) {
+    return { ok: false, error: 'Administradores não podem moderar outros administradores.' };
+  }
+  return { ok: true };
+}
+
+export function removeServerMember(serverId: string, userId: string): ActionResult {
+  const info = db
+    .prepare('DELETE FROM server_members WHERE server_id = ? AND user_id = ?')
+    .run(serverId, userId);
+  return info.changes > 0
+    ? { ok: true }
+    : { ok: false, error: 'Esse usuário não é membro deste servidor.' };
+}
+
 export function canAccessPrivateVoiceChannel(serverId: string, userId: string): boolean {
   const membership = db
     .prepare(
@@ -485,10 +540,10 @@ export function createChannel(
     return { ok: false, error: 'Servidor não encontrado.' };
   }
 
-  if (server.owner_id !== requesterId) {
+  if (!canManageServer(serverId, requesterId)) {
     return {
       ok: false,
-      error: 'Apenas o dono do servidor pode criar canais.',
+      error: 'Apenas administradores podem criar canais.',
     };
   }
 

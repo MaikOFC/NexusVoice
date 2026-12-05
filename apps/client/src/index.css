@@ -39,6 +39,25 @@
   --shadow-live: 0 0 0 1px rgb(61 220 151 / 0.4), 0 0 24px rgb(61 220 151 / 0.18);
 }
 
+:root {
+  --chat-background-image: none;
+  --chat-background-overlay: 0;
+}
+
+.chat-message-list {
+  background-color: var(--color-ink-800);
+  background-image:
+    linear-gradient(
+      rgb(8 9 13 / var(--chat-background-overlay)),
+      rgb(8 9 13 / var(--chat-background-overlay))
+    ),
+    var(--chat-background-image);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-attachment: local;
+}
+
 /* Gradiente da marca: ação principal, aba e servidor selecionados */
 @utility bg-brand {
   background-image: linear-gradient(135deg, var(--color-nexus-500), var(--color-aqua-400));
@@ -83,6 +102,7 @@
   body {
     background-color: var(--color-ink-950);
     color: var(--color-fg);
+    font-family: var(--font-sans);
   }
   * {
     scrollbar-width: thin;

@@ -199,7 +199,11 @@ export function ChatPanel({ channel, server }: ChatPanelProps) {
       }}
       onDrop={handleDrop}
     >
-      <div ref={listRef} onScroll={handleScroll} className="flex-1 overflow-y-auto pt-4 pb-2">
+      <div
+        ref={listRef}
+        onScroll={handleScroll}
+        className="chat-message-list flex-1 overflow-y-auto pt-4 pb-2"
+      >
         {hasMore && (
           <div className="flex justify-center pb-3">
             <button

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { mediaUrl } from '../lib/config';
 import { useSettings } from '../store/useSettings';
 
@@ -18,12 +18,50 @@ export function getInitials(name: string): string {
 
 /** GIF e WEBP podem ser animados; os outros formatos sempre ficam parados. */
 function mayBeAnimated(url: string): boolean {
-  return /\.(gif|webp)(\?|$)/i.test(url);
+  return /\.(gif|webp)(?:[?#].*)?$/i.test(url);
+}
+
+async function decodeFirstFrame(src: string, signal: AbortSignal): Promise<string> {
+  const response = await fetch(src, { signal });
+  if (!response.ok) throw new Error(`Falha ao carregar imagem: ${response.status}`);
+
+  const blob = await response.blob();
+  const type = blob.type || (/\.(gif)(?:[?#].*)?$/i.test(src) ? 'image/gif' : 'image/webp');
+  let frame: VideoFrame | ImageBitmap;
+
+  if (typeof ImageDecoder !== 'undefined' && (await ImageDecoder.isTypeSupported(type))) {
+    const decoder = new ImageDecoder({
+      data: await blob.arrayBuffer(),
+      type,
+      preferAnimation: true,
+    });
+    try {
+      await decoder.completed;
+      frame = (await decoder.decode({ frameIndex: 0 })).image;
+    } finally {
+      decoder.close();
+    }
+  } else {
+    frame = await createImageBitmap(blob);
+  }
+
+  try {
+    const canvas = document.createElement('canvas');
+    const width = 'displayWidth' in frame ? frame.displayWidth : frame.width;
+    const height = 'displayHeight' in frame ? frame.displayHeight : frame.height;
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Canvas 2D indisponível');
+    context.drawImage(frame, 0, 0);
+    return canvas.toDataURL('image/png');
+  } finally {
+    frame.close();
+  }
 }
 
 /**
- * Mostra a imagem parada (primeiro quadro) desenhando num canvas, e a versão
- * animada quando `animate` for verdadeiro.
+ * Mostra o primeiro quadro parado e só usa o arquivo animado quando solicitado.
  */
 function StillOrAnimatedImage({
   src,
@@ -36,26 +74,24 @@ function StillOrAnimatedImage({
   className: string;
   alt: string;
 }) {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [frameReady, setFrameReady] = useState(false);
   const animated = mayBeAnimated(src);
+  const [staticFrame, setStaticFrame] = useState<{ src: string; dataUrl: string } | null>(null);
+  const frameReady = staticFrame?.src === src;
 
   useEffect(() => {
     if (!animated) return;
-    setFrameReady(false);
-    const image = new Image();
-    image.decoding = 'async';
-    image.onload = () => {
-      const canvas = canvasRef.current;
-      if (!canvas) return;
-      canvas.width = image.naturalWidth;
-      canvas.height = image.naturalHeight;
-      canvas.getContext('2d')?.drawImage(image, 0, 0);
-      setFrameReady(true);
-    };
-    image.src = src;
+    const controller = new AbortController();
+    void decodeFirstFrame(src, controller.signal)
+      .then((dataUrl) => {
+        if (!controller.signal.aborted) setStaticFrame({ src, dataUrl });
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        console.warn('Não foi possível extrair o primeiro quadro da imagem animada.', error);
+        setStaticFrame(null);
+      });
     return () => {
-      image.onload = null;
+      controller.abort();
     };
   }, [src, animated]);
 
@@ -63,14 +99,12 @@ function StillOrAnimatedImage({
     return <img src={src} alt={alt} className={className} draggable={false} />;
   }
   return (
-    <>
-      <canvas
-        ref={canvasRef}
-        className={`${className} ${frameReady ? '' : 'hidden'}`}
-        aria-label={alt}
-      />
-      {!frameReady && <img src={src} alt={alt} className={className} draggable={false} />}
-    </>
+    <img
+      src={frameReady ? staticFrame.dataUrl : src}
+      alt={alt}
+      className={className}
+      draggable={false}
+    />
   );
 }
 

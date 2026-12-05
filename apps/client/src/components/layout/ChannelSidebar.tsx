@@ -435,7 +435,7 @@ export function ChannelSidebar({ server, onCreateChannel }: ChannelSidebarProps)
     return (
       <div className="mb-1 flex items-center justify-between px-2 pt-2 text-[11px] font-bold tracking-[0.08em] text-fg-faint uppercase">
         <span>{label}</span>
-        {isOwner && (
+        {(isOwner || isServerAdmin) && (
           <button
             type="button"
             title={title}

@@ -13,6 +13,7 @@ export type NoiseSuppressionMode = 'off' | 'browser' | 'rnnoise' | 'deepfilterne
 export type VoiceMode = 'voice' | 'ptt';
 export type AudioQuality = 'voice' | 'music';
 export type NotificationMode = 'mentions' | 'all' | 'off';
+export type ChatFont = 'inter' | 'system' | 'arial' | 'georgia';
 
 export interface CustomGame {
   exe: string;
@@ -41,6 +42,10 @@ export interface Settings {
   gameDetection: boolean;
   customGames: CustomGame[];
   animateAvatars: 'hover' | 'always';
+  accentColor: string;
+  chatFont: ChatFont;
+  chatBackground: string | null;
+  chatBackgroundOpacity: number;
   checkUpdates: boolean;
 }
 
@@ -64,6 +69,10 @@ export const DEFAULT_SETTINGS: Settings = {
   gameDetection: true,
   customGames: [],
   animateAvatars: 'hover',
+  accentColor: '#8f7dff',
+  chatFont: 'inter',
+  chatBackground: null,
+  chatBackgroundOpacity: 25,
   checkUpdates: true,
 };
 

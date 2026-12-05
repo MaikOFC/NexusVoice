@@ -135,6 +135,15 @@ export const api = {
       `/api/servers/${encodeURIComponent(serverId)}/members/${encodeURIComponent(userId)}/admin`,
       { method: 'PATCH', body: { isAdmin } },
     ),
+  kickServerMember: (serverId: string, userId: string) =>
+    request(`/api/servers/${encodeURIComponent(serverId)}/members/${encodeURIComponent(userId)}`, {
+      method: 'DELETE',
+    }),
+  setVoiceMemberMuted: (serverId: string, userId: string, muted: boolean) =>
+    request<{ muted: boolean }>(
+      `/api/servers/${encodeURIComponent(serverId)}/voice/${encodeURIComponent(userId)}/mute`,
+      { method: 'PATCH', body: { muted } },
+    ),
   uploadServerCover: (serverId: string, file: File) => {
     const form = new FormData();
     form.append('file', file);

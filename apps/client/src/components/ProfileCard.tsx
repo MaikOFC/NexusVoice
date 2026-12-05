@@ -1,6 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PublicUser, ServerMember } from '@nexusvoice/shared';
-import { Check, Crown, Gamepad2, MessageCircle, ShieldCheck, UserPlus } from 'lucide-react';
+import {
+  Check,
+  Crown,
+  Gamepad2,
+  MessageCircle,
+  Mic,
+  MicOff,
+  ShieldCheck,
+  UserMinus,
+  UserPlus,
+} from 'lucide-react';
 import { api } from '../lib/api';
 import { respondToFriendRequest, sendFriendRequest } from '../services/socket';
 import { useAppStore } from '../store/useAppStore';
@@ -27,9 +37,13 @@ export function ProfileCard({ onOpenDirectMessages }: { onOpenDirectMessages: ()
   const selectDirectConversation = useAppStore((s) => s.selectDirectConversation);
   const setSettingsOpen = useAppStore((s) => s.setSettingsOpen);
   const upsertServer = useAppStore((s) => s.upsertServer);
+  const voicePresence = useAppStore((s) =>
+    target?.serverId ? s.voicePresenceByServer[target.serverId] : undefined,
+  );
   const cardRef = useRef<HTMLDivElement | null>(null);
   const [pendingAction, setPendingAction] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [confirmKick, setConfirmKick] = useState(false);
 
   useEffect(() => {
     if (!target) return;
@@ -50,6 +64,7 @@ export function ProfileCard({ onOpenDirectMessages }: { onOpenDirectMessages: ()
   useEffect(() => {
     setPendingAction(false);
     setActionError(null);
+    setConfirmKick(false);
   }, [target?.userId]);
 
   if (!target) return null;
@@ -71,14 +86,25 @@ export function ProfileCard({ onOpenDirectMessages }: { onOpenDirectMessages: ()
   const profileMember = member;
 
   const serverMember = Boolean(server?.members.some((m) => m.id === target.userId));
+  const isOwner = Boolean(server && server.ownerId === member.id);
+  const callerMember = server?.members.find((m) => m.id === me?.id);
+  const canModerateMembers = Boolean(
+    server && me && (server.ownerId === me.id || callerMember?.isAdmin),
+  );
+  const canModerateTarget = Boolean(
+    canModerateMembers &&
+    !isMe &&
+    !isOwner &&
+    (server?.ownerId === me?.id || !profileMember.isAdmin),
+  );
+  const voiceMember = voicePresence?.find((person) => person.userId === target.userId);
   const friend = friends.find((item) => item.id === target.userId);
   const request = friendRequests.find((item) => item.user.id === target.userId);
   const activity = isMe ? myActivity : (member.activity ?? null);
-  const isOwner = Boolean(server && server.ownerId === member.id);
   const canManageRole = Boolean(server && me && server.ownerId === me.id && serverMember && !isMe);
   const left = Math.max(8, Math.min(target.x, window.innerWidth - CARD_WIDTH - 8));
   // 400: altura aproximada do cartão com banner (5:2 em 300 px = 120 px), bio e rodapé.
-  const top = Math.max(8, Math.min(target.y, window.innerHeight - 400));
+  const top = Math.max(8, Math.min(target.y, window.innerHeight - 500));
 
   async function addFriend(): Promise<void> {
     setPendingAction(true);
@@ -111,6 +137,32 @@ export function ProfileCard({ onOpenDirectMessages }: { onOpenDirectMessages: ()
       return;
     }
     upsertServer(result.data);
+  }
+
+  async function toggleVoiceMute(): Promise<void> {
+    if (!server || !voiceMember) return;
+    setPendingAction(true);
+    setActionError(null);
+    const result = await api.setVoiceMemberMuted(
+      server.id,
+      profileTarget.userId,
+      !voiceMember.isModeratedMuted,
+    );
+    setPendingAction(false);
+    if (!result.ok) setActionError(result.error ?? 'Não foi possível alterar o microfone.');
+  }
+
+  async function kickMember(): Promise<void> {
+    if (!server) return;
+    setPendingAction(true);
+    setActionError(null);
+    const result = await api.kickServerMember(server.id, profileTarget.userId);
+    setPendingAction(false);
+    if (!result.ok) {
+      setActionError(result.error ?? 'Não foi possível expulsar o membro.');
+      return;
+    }
+    close(null);
   }
 
   function openMessage(): void {
@@ -241,6 +293,65 @@ export function ProfileCard({ onOpenDirectMessages }: { onOpenDirectMessages: ()
             <ShieldCheck size={14} aria-hidden="true" />
             {member.isAdmin ? 'Remover cargo de administrador' : 'Tornar administrador'}
           </button>
+        )}
+
+        {canModerateTarget && serverMember && (
+          <div className={`mt-2 grid gap-2 ${voiceMember ? 'grid-cols-2' : 'grid-cols-1'}`}>
+            {voiceMember && (
+              <button
+                type="button"
+                disabled={pendingAction}
+                onClick={() => void toggleVoiceMute()}
+                className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-line bg-ink-700 py-2 text-xs font-semibold text-fg-soft transition duration-150 ease-out hover:bg-ink-600 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {voiceMember.isModeratedMuted ? (
+                  <Mic size={14} aria-hidden="true" />
+                ) : (
+                  <MicOff size={14} aria-hidden="true" />
+                )}
+                {voiceMember.isModeratedMuted ? 'Permitir microfone' : 'Silenciar na chamada'}
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={pendingAction}
+              onClick={() => {
+                setActionError(null);
+                setConfirmKick((current) => !current);
+              }}
+              className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-danger/30 bg-danger/10 py-2 text-xs font-semibold text-danger transition duration-150 ease-out hover:bg-danger/20 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <UserMinus size={14} aria-hidden="true" />
+              Expulsar do servidor
+            </button>
+          </div>
+        )}
+
+        {confirmKick && canModerateTarget && (
+          <div className="mt-2 space-y-2 rounded-xl border border-danger/30 bg-danger/10 p-2.5">
+            <p className="text-xs text-fg">
+              Expulsar <strong>{profileMember.displayName}</strong> do servidor? A pessoa poderá
+              entrar novamente com um convite.
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={pendingAction}
+                onClick={() => void kickMember()}
+                className="cursor-pointer rounded-lg bg-danger py-1.5 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-60"
+              >
+                Confirmar expulsão
+              </button>
+              <button
+                type="button"
+                disabled={pendingAction}
+                onClick={() => setConfirmKick(false)}
+                className="cursor-pointer rounded-lg bg-ink-700 py-1.5 text-xs font-medium text-fg-soft hover:bg-ink-600 disabled:opacity-60"
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
         )}
 
         {isMe && (

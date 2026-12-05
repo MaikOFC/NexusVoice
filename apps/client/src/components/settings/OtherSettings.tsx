@@ -12,10 +12,16 @@ import {
 } from '../../lib/desktop';
 import { checkForUpdates } from '../../services/updates';
 import { useAppStore } from '../../store/useAppStore';
-import { useSettings, type CustomGame, type HotkeyBinding } from '../../store/useSettings';
+import {
+  DEFAULT_SETTINGS,
+  useSettings,
+  type CustomGame,
+  type HotkeyBinding,
+} from '../../store/useSettings';
 import {
   RadioGroup,
   Section,
+  Slider,
   Toggle,
   buttonClass,
   inputClass,
@@ -119,6 +125,69 @@ export function KeySettings() {
 
 export function GeneralSettings() {
   const settings = useSettings();
+  const [backgroundError, setBackgroundError] = useState<string | null>(null);
+  const [savingBackground, setSavingBackground] = useState(false);
+
+  async function saveChatBackground(file: File | undefined): Promise<void> {
+    if (!file) return;
+    setBackgroundError(null);
+    if (!/^image\/(png|jpeg|webp|gif)$/i.test(file.type)) {
+      setBackgroundError('Use uma imagem PNG, JPG, GIF ou WEBP.');
+      return;
+    }
+    if (file.size > 12 * 1024 * 1024) {
+      setBackgroundError('A imagem deve ter no máximo 12 MB.');
+      return;
+    }
+
+    setSavingBackground(true);
+    try {
+      const bitmap = await createImageBitmap(file);
+      let blob: Blob;
+      try {
+        const scale = Math.min(1, 1920 / bitmap.width, 1080 / bitmap.height);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('Não foi possível processar a imagem.');
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        blob = await new Promise<Blob>((resolve, reject) => {
+          canvas.toBlob(
+            (result) =>
+              result
+                ? resolve(result)
+                : reject(new Error('Não foi possível converter a imagem para WEBP.')),
+            'image/webp',
+            0.82,
+          );
+        });
+      } finally {
+        bitmap.close();
+      }
+
+      if (blob.size > 2 * 1024 * 1024) {
+        throw new Error('A imagem otimizada ainda está muito grande. Escolha outra imagem.');
+      }
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Não foi possível ler a imagem processada.'));
+        reader.onload = () => {
+          if (typeof reader.result === 'string') resolve(reader.result);
+          else reject(new Error('Formato inválido para a imagem processada.'));
+        };
+        reader.readAsDataURL(blob);
+      });
+      settings.update({ chatBackground: dataUrl });
+    } catch (error) {
+      setBackgroundError(
+        error instanceof Error ? error.message : 'Não foi possível carregar a imagem.',
+      );
+    } finally {
+      setSavingBackground(false);
+    }
+  }
+
   return (
     <div>
       <Section title="Notificações" hint="Aparecem quando o NexusVoice não está em foco.">
@@ -153,6 +222,112 @@ export function GeneralSettings() {
             { value: 'always', label: 'Sempre animar avatares' },
           ]}
         />
+        <div className="space-y-3 rounded-xl border border-line bg-ink-800 p-3.5">
+          <label className="flex items-center justify-between gap-3 text-sm font-medium text-fg">
+            <span>Cor de destaque</span>
+            <input
+              type="color"
+              value={settings.accentColor}
+              onChange={(event) => settings.update({ accentColor: event.target.value })}
+              aria-label="Cor de destaque"
+              className="h-9 w-14 cursor-pointer rounded-lg border border-line bg-ink-900 p-1"
+            />
+          </label>
+
+          <label className="block text-sm font-medium text-fg">
+            Fonte do aplicativo
+            <select
+              value={settings.chatFont}
+              onChange={(event) => {
+                const font = event.target.value;
+                settings.update({
+                  chatFont:
+                    font === 'system' || font === 'arial' || font === 'georgia' ? font : 'inter',
+                });
+              }}
+              className={`${inputClass} mt-1.5`}
+            >
+              <option value="inter">Inter (padrão)</option>
+              <option value="system">Fonte do sistema</option>
+              <option value="arial">Arial</option>
+              <option value="georgia">Georgia</option>
+            </select>
+          </label>
+        </div>
+
+        <div className="space-y-3 rounded-xl border border-line bg-ink-800 p-3.5">
+          <div>
+            <div className="text-sm font-medium text-fg">Imagem de fundo das conversas</div>
+            <p className="mt-0.5 text-xs text-fg-muted">
+              A imagem fica salva neste dispositivo e é escurecida para facilitar a leitura.
+            </p>
+          </div>
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            aria-label="Escolher imagem de fundo para as conversas"
+            disabled={savingBackground}
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = '';
+              void saveChatBackground(file);
+            }}
+            className={`${inputClass} file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-ink-700 file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-fg`}
+          />
+          {settings.chatBackground && (
+            <div className="relative h-24 overflow-hidden rounded-lg border border-line">
+              <img
+                src={settings.chatBackground}
+                alt="Prévia do fundo das conversas"
+                className="h-full w-full object-cover"
+              />
+              <span
+                className="absolute inset-0 bg-ink-950"
+                style={{ opacity: 1 - settings.chatBackgroundOpacity / 100 }}
+              />
+            </div>
+          )}
+          {savingBackground && <p className="text-xs text-fg-muted">Processando imagem...</p>}
+          {settings.chatBackground && (
+            <button
+              type="button"
+              onClick={() => settings.update({ chatBackground: null })}
+              className={secondaryButtonClass}
+            >
+              Remover imagem
+            </button>
+          )}
+          {settings.chatBackground && (
+            <Slider
+              label="Opacidade da imagem"
+              value={settings.chatBackgroundOpacity}
+              min={0}
+              max={50}
+              suffix="%"
+              onChange={(value) => settings.update({ chatBackgroundOpacity: value })}
+            />
+          )}
+          {backgroundError && (
+            <p role="alert" className="text-xs text-danger">
+              {backgroundError}
+            </p>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={() =>
+            settings.update({
+              accentColor: DEFAULT_SETTINGS.accentColor,
+              chatFont: DEFAULT_SETTINGS.chatFont,
+              chatBackground: DEFAULT_SETTINGS.chatBackground,
+              chatBackgroundOpacity: DEFAULT_SETTINGS.chatBackgroundOpacity,
+            })
+          }
+          className={secondaryButtonClass}
+        >
+          Restaurar aparência padrão
+        </button>
       </Section>
     </div>
   );

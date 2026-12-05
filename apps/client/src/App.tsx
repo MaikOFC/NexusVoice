@@ -7,6 +7,7 @@ import { useAppIntegration } from './hooks/useAppIntegration';
 import { getServerUrl } from './lib/config';
 import { cancelConnection, resumeSession } from './services/socket';
 import { useAppStore } from './store/useAppStore';
+import { DEFAULT_SETTINGS, useSettings } from './store/useSettings';
 
 interface ErrorBoundaryState {
   errorMessage: string | null;
@@ -77,6 +78,48 @@ function AppContent() {
   useAppIntegration();
   const me = useAppStore((s) => s.me);
   const connectionStatus = useAppStore((s) => s.connectionStatus);
+  const accentColor = useSettings((s) => s.accentColor);
+  const chatFont = useSettings((s) => s.chatFont);
+  const chatBackground = useSettings((s) => s.chatBackground);
+  const chatBackgroundOpacity = useSettings((s) => s.chatBackgroundOpacity);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const accent = /^#[\da-f]{6}$/i.test(accentColor) ? accentColor : DEFAULT_SETTINGS.accentColor;
+    const fontFamilies = {
+      inter: "'Inter Variable', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif",
+      system: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+      arial: 'Arial, Helvetica, sans-serif',
+      georgia: "Georgia, 'Times New Roman', serif",
+    };
+    const font = fontFamilies[chatFont] ?? fontFamilies.inter;
+    const opacity = Number.isFinite(chatBackgroundOpacity)
+      ? Math.max(0, Math.min(50, chatBackgroundOpacity))
+      : DEFAULT_SETTINGS.chatBackgroundOpacity;
+    const safeBackground =
+      typeof chatBackground === 'string' &&
+      /^data:image\/webp;base64,[\da-z+/]+=*$/i.test(chatBackground)
+        ? chatBackground
+        : null;
+
+    root.style.setProperty('--color-nexus-300', `color-mix(in srgb, ${accent} 70%, white)`);
+    root.style.setProperty('--color-nexus-400', accent);
+    root.style.setProperty('--color-nexus-500', `color-mix(in srgb, ${accent} 82%, black)`);
+    root.style.setProperty('--color-nexus-600', `color-mix(in srgb, ${accent} 65%, black)`);
+    root.style.setProperty(
+      '--shadow-brand',
+      `0 6px 20px color-mix(in srgb, ${accent} 32%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.18)`,
+    );
+    root.style.setProperty('--font-sans', font);
+    root.style.setProperty(
+      '--chat-background-image',
+      safeBackground ? `url("${safeBackground}")` : 'none',
+    );
+    root.style.setProperty(
+      '--chat-background-overlay',
+      safeBackground ? String(1 - opacity / 100) : '0',
+    );
+  }, [accentColor, chatBackground, chatBackgroundOpacity, chatFont]);
 
   useEffect(() => {
     resumeSession();
