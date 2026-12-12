@@ -313,11 +313,16 @@ export function VoiceSettings() {
           value={settings.audioQuality}
           onChange={(v) => settings.update({ audioQuality: v })}
           options={[
-            { value: 'voice', label: 'Voz', description: 'Leve e estável, ideal para conversa.' },
+            {
+              value: 'voice',
+              label: 'Voz',
+              description: 'Mais clareza para conversa, com uso moderado de internet.',
+            },
             {
               value: 'music',
               label: 'Música',
-              description: 'Mais qualidade e sem cortes automáticos. Gasta mais internet.',
+              description:
+                'Qualidade máxima (96 kbps) e sem cortes automáticos. Gasta mais internet.',
             },
           ]}
         />

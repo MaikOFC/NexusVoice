@@ -206,6 +206,7 @@ interface AppState {
   isPttPressed: boolean;
   isCameraOn: boolean;
   isScreenSharing: boolean;
+  viewingScreenUserIds: string[];
   screenResolution: ScreenResolution;
   screenFps: ScreenFps;
   focusedScreenUserId: string | null;
@@ -281,6 +282,7 @@ interface AppState {
   setPttPressed: (pressed: boolean) => void;
   setCameraOn: (enabled: boolean) => void;
   setScreenSharing: (enabled: boolean) => void;
+  setViewingScreenUserIds: (userIds: string[]) => void;
   setScreenQuality: (resolution: ScreenResolution, fps: ScreenFps) => void;
   setFocusedScreenUserId: (userId: string | null, manual?: boolean) => void;
   setScreenLayout: (layout: ScreenLayout) => void;
@@ -333,6 +335,7 @@ const emptyVoiceState = {
   isPttPressed: false,
   isCameraOn: false,
   isScreenSharing: false,
+  viewingScreenUserIds: [],
   focusedScreenUserId: null,
   screenFocusManual: false,
   voiceParticipants: [],
@@ -360,8 +363,8 @@ export const useAppStore = create<AppState>((set) => ({
   windowFocused: typeof document === 'undefined' ? true : document.hasFocus(),
 
   ...emptyVoiceState,
-  screenResolution: '720p',
-  screenFps: 30,
+  screenResolution: '1080p',
+  screenFps: 60,
   screenLayout: readScreenLayout(),
   voiceError: null,
   participantVolumes: readStoredJson<Record<string, number>>(VOICE_VOLUMES_KEY, {}),
@@ -654,6 +657,7 @@ export const useAppStore = create<AppState>((set) => ({
   setPttPressed: (pressed) => set({ isPttPressed: pressed }),
   setCameraOn: (enabled) => set({ isCameraOn: enabled }),
   setScreenSharing: (enabled) => set({ isScreenSharing: enabled }),
+  setViewingScreenUserIds: (viewingScreenUserIds) => set({ viewingScreenUserIds }),
   setScreenQuality: (screenResolution, screenFps) => set({ screenResolution, screenFps }),
   setFocusedScreenUserId: (focusedScreenUserId, manual = false) =>
     set({ focusedScreenUserId, screenFocusManual: focusedScreenUserId !== null && manual }),

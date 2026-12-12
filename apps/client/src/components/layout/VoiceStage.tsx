@@ -257,9 +257,11 @@ export function VoiceStage({ server, channel }: { server: ServerDetails; channel
     );
   }
 
+  const screenShareBitrate =
+    screenResolution === '1080p' ? (screenFps === 60 ? '8' : '5') : screenFps === 60 ? '3,5' : '2';
   const qualityHint = isScreenSharing
     ? 'Pare e compartilhe de novo para mudar a qualidade.'
-    : 'No Windows, o áudio do sistema só vai junto ao compartilhar a tela inteira.';
+    : `${screenResolution} a ${screenFps} FPS usa até ${screenShareBitrate} Mbps de envio; a rede pode reduzir a qualidade se não houver banda suficiente. No Windows, o áudio do sistema só vai junto ao compartilhar a tela inteira.`;
   const noiseSuppressionIndex = NOISE_SUPPRESSION_MODES.indexOf(noiseSuppression);
   const noiseSuppressionLabel = NOISE_SUPPRESSION_LABELS[noiseSuppression];
 

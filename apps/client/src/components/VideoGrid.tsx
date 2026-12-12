@@ -15,6 +15,7 @@ import {
   attachCameraTrack,
   attachScreenTrack,
   setParticipantVolume,
+  setScreenSubscriptions,
   setScreenAudioVolume,
 } from '../services/voice';
 import { useAppStore, type VoiceParticipantInfo } from '../store/useAppStore';
@@ -69,6 +70,7 @@ interface ScreenStageProps {
   tabs?: ReactNode;
   /** Botões extras no cabeçalho, como "Ver todas". */
   actions?: ReactNode;
+  onStopWatching?: () => void;
   /** No modo todas lado a lado, o vídeo fica mais baixo. */
   compact?: boolean;
 }
@@ -79,6 +81,7 @@ function ScreenStage({
   screenVolume,
   tabs,
   actions,
+  onStopWatching,
   compact,
 }: ScreenStageProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -138,6 +141,16 @@ function ScreenStage({
           )}
           <div className="flex items-center gap-1.5">
             {fullscreenError && <span className="text-danger">{fullscreenError}</span>}
+            {!sharer.isLocal && onStopWatching && (
+              <button
+                type="button"
+                onClick={onStopWatching}
+                className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-[9px] border border-line bg-ink-750 px-2.5 text-xs font-semibold text-fg-soft transition duration-150 ease-out hover:border-line-strong hover:bg-ink-700 hover:text-fg"
+              >
+                <MonitorUp size={14} aria-hidden="true" />
+                <span>Sair da transmissão</span>
+              </button>
+            )}
             {actions}
             <button
               type="button"
@@ -278,6 +291,7 @@ interface ParticipantTileProps {
   isDeafened: boolean;
   volume: number;
   compact?: boolean;
+  isViewingScreen: boolean;
   /** Põe a tela desta pessoa em destaque. */
   onWatchScreen: () => void;
   canRequestAssistance: boolean;
@@ -292,6 +306,7 @@ function ParticipantTile({
   isDeafened,
   volume,
   compact = false,
+  isViewingScreen,
   onWatchScreen,
   canRequestAssistance,
   onRequestAssistance,
@@ -347,15 +362,15 @@ function ParticipantTile({
               <span>Pedir ajuda</span>
             </button>
           )}
-          {participant.isScreenSharing && (
+          {participant.isScreenSharing && !participant.isLocal && (
             <button
               type="button"
               onClick={onWatchScreen}
-              title="Ver esta tela em destaque"
+              title={isViewingScreen ? 'Sair desta transmissão' : 'Assistir a esta transmissão'}
               className="inline-flex h-[22px] cursor-pointer items-center gap-1 rounded-[7px] border border-nexus-400/30 bg-ink-950/65 px-2 text-[11px] font-semibold text-nexus-300 backdrop-blur-md transition duration-150 ease-out hover:bg-nexus-500/30 hover:text-white"
             >
               <MonitorUp size={12} aria-hidden="true" />
-              <span>Ver tela</span>
+              <span>{isViewingScreen ? 'Sair' : 'Assistir tela'}</span>
             </button>
           )}
           {isDeafened && (
@@ -423,6 +438,7 @@ export function VideoGrid({
   const isDeafened = useAppStore((state) => state.isDeafened);
   const focusedScreenUserId = useAppStore((state) => state.focusedScreenUserId);
   const setFocusedScreenUserId = useAppStore((state) => state.setFocusedScreenUserId);
+  const viewingScreenUserIds = useAppStore((state) => state.viewingScreenUserIds);
   const screenLayout = useAppStore((state) => state.screenLayout);
   const setScreenLayout = useAppStore((state) => state.setScreenLayout);
   const serverPresence = useAppStore(
@@ -433,10 +449,34 @@ export function VideoGrid({
   const activeSharers = voiceParticipants
     .filter((p) => p.isScreenSharing)
     .sort((a, b) => Number(a.isLocal) - Number(b.isLocal));
+  const viewingIds = new Set(viewingScreenUserIds);
+  const visibleSharers = activeSharers.filter((p) => p.isLocal || viewingIds.has(p.userId));
   const focusedSharer =
-    activeSharers.find((p) => p.userId === focusedScreenUserId) ?? activeSharers[0] ?? null;
-  const showAll = screenLayout === 'all' && activeSharers.length > 1;
-  const watchScreen = (userId: string) => setFocusedScreenUserId(userId, true);
+    visibleSharers.find((p) => p.userId === focusedScreenUserId) ??
+    visibleSharers.find((p) => p.isLocal) ??
+    visibleSharers[0] ??
+    null;
+  const showAll = screenLayout === 'all' && visibleSharers.length > 1;
+  const watchScreen = (userId: string) => {
+    setScreenSubscriptions([userId]);
+    setFocusedScreenUserId(userId, true);
+  };
+  const stopWatchingScreen = (userId: string) => {
+    const nextIds =
+      screenLayout === 'all' ? viewingScreenUserIds.filter((viewedId) => viewedId !== userId) : [];
+    setScreenSubscriptions(nextIds);
+    const nextFocus = activeSharers.find((sharer) => sharer.isLocal)?.userId ?? nextIds[0] ?? null;
+    setFocusedScreenUserId(nextFocus);
+  };
+  const watchAllScreens = () => {
+    setScreenLayout('all');
+    setScreenSubscriptions(activeSharers.filter((sharer) => !sharer.isLocal).map((p) => p.userId));
+    setFocusedScreenUserId(activeSharers[0]?.userId ?? null);
+  };
+  const watchSingleScreen = () => {
+    setScreenLayout('single');
+    setScreenSubscriptions(focusedSharer && !focusedSharer.isLocal ? [focusedSharer.userId] : []);
+  };
 
   // No modo uma por vez a chave é fixa: trocar de aba não desmonta o palco e a
   // tela cheia continua ligada.
@@ -467,17 +507,25 @@ export function VideoGrid({
         <div className="space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="text-[11px] font-bold tracking-[0.08em] text-fg-faint uppercase tabular-nums">
-              {activeSharers.length} telas compartilhadas
+              {visibleSharers.length} telas assistidas
             </span>
-            <LayoutButton label="Ver uma por vez" onClick={() => setScreenLayout('single')} />
+            <LayoutButton label="Ver uma por vez" onClick={watchSingleScreen} />
           </div>
           <div className="grid gap-3 lg:grid-cols-2">
-            {activeSharers.map((sharer) => stageFor(sharer, sharer.userId, { compact: true }))}
+            {visibleSharers.map((sharer) =>
+              stageFor(sharer, sharer.userId, {
+                compact: true,
+                onStopWatching: () => stopWatchingScreen(sharer.userId),
+              }),
+            )}
           </div>
         </div>
       ) : (
         focusedSharer &&
         stageFor(focusedSharer, 'destaque', {
+          onStopWatching: focusedSharer.isLocal
+            ? undefined
+            : () => stopWatchingScreen(focusedSharer.userId),
           tabs:
             activeSharers.length > 1 ? (
               <ScreenTabs
@@ -488,7 +536,7 @@ export function VideoGrid({
             ) : undefined,
           actions:
             activeSharers.length > 1 ? (
-              <LayoutButton label="Ver todas" onClick={() => setScreenLayout('all')} />
+              <LayoutButton label="Ver todas" onClick={watchAllScreens} />
             ) : undefined,
         })
       )}
@@ -517,6 +565,7 @@ export function VideoGrid({
               isDeafened={personDeafened}
               volume={volume}
               compact={Boolean(focusedSharer)}
+              isViewingScreen={viewingIds.has(participant.userId)}
               canRequestAssistance={
                 !participant.isLocal && !participant.isScreenSharing && !assistanceRequestPending
               }
@@ -524,8 +573,12 @@ export function VideoGrid({
                 onRequestAssistance(participant.userId, participant.nickname)
               }
               onWatchScreen={() => {
-                watchScreen(participant.userId);
-                setScreenLayout('single');
+                if (viewingIds.has(participant.userId)) {
+                  stopWatchingScreen(participant.userId);
+                } else {
+                  setScreenLayout('single');
+                  watchScreen(participant.userId);
+                }
               }}
             />
           );

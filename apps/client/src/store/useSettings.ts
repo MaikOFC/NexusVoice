@@ -61,7 +61,7 @@ export const DEFAULT_SETTINGS: Settings = {
   pttReleaseMs: 200,
   muteKey: null,
   deafenKey: null,
-  audioQuality: 'voice',
+  audioQuality: 'music',
   soundsEnabled: true,
   soundVolume: 50,
   notifications: 'mentions',

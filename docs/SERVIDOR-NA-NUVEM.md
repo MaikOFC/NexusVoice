@@ -320,7 +320,9 @@ Para não perder as contas e o histórico do servidor que rodava em um PC:
 A máquina grátis tem uns 10 TB de saída por mês. Voz quase não conta. O que
 pesa é tela e câmera: uma tela em 1080p60 vista por 4 pessoas gasta uns
 32 Mbps, o que dá perto de 1,7 TB num mês com 4 horas de tela por dia. Ainda
-sobra bastante.
+sobra bastante. Cada pessoa só recebe a tela que escolhe assistir; ao sair da
+transmissão, o app cancela essa inscrição e deixa de receber o vídeo e o áudio
+da tela.
 
 ## Problemas comuns
 

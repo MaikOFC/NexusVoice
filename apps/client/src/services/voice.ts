@@ -54,14 +54,14 @@ let localAudioMonitorTrack: MediaStreamTrack | null = null;
 const attachedAudioElements = new Map<string, AttachedAudioEntry>();
 const cameraTracksByUser = new Map<string, LocalTrack | RemoteTrack>();
 const screenTracksByUser = new Map<string, LocalTrack | RemoteTrack>();
+const cameraVideoElementsByUser = new Map<string, Set<HTMLVideoElement>>();
+const screenVideoElementsByUser = new Map<string, Set<HTMLVideoElement>>();
 let beforeUnloadRegistered = false;
 let deviceListenerRegistered = false;
 let mutedBeforeDeafen = false;
 
 /** Canal em que a pessoa quer estar. Usado para voltar sozinho depois de uma queda. */
 let wantedVoice: VoiceTarget | null = null;
-/** Quem estava compartilhando tela na última sincronização, para notar quem começou agora. */
-let previousSharerIds = new Set<string>();
 let rejoinTimer: ReturnType<typeof setTimeout> | null = null;
 let rejoinAttempts = 0;
 const REJOIN_DELAYS_MS = [1500, 4000, 8000, 15000];
@@ -151,8 +151,29 @@ function removeAllAudioElements(): void {
 function clearAllVideoTracks(): void {
   for (const track of cameraTracksByUser.values()) track.detach();
   cameraTracksByUser.clear();
+  cameraVideoElementsByUser.clear();
   for (const track of screenTracksByUser.values()) track.detach();
   screenTracksByUser.clear();
+  screenVideoElementsByUser.clear();
+}
+
+function updateTrackMap(
+  trackMap: Map<string, LocalTrack | RemoteTrack>,
+  elementsByUser: Map<string, Set<HTMLVideoElement>>,
+  userId: string,
+  track: LocalTrack | RemoteTrack | undefined,
+): void {
+  const previous = trackMap.get(userId);
+  if (previous === track) return;
+  previous?.detach();
+
+  if (!track) {
+    trackMap.delete(userId);
+    return;
+  }
+
+  trackMap.set(userId, track);
+  for (const element of elementsByUser.get(userId) ?? []) track.attach(element);
 }
 
 async function applySinkToElement(element: HTMLMediaElement, deviceId: string): Promise<void> {
@@ -200,9 +221,14 @@ function syncParticipantsFromRoom(room: Room): void {
     local.isCameraEnabled && localCamPub?.track && !localCamPub.isMuted,
   );
   if (localHasCamera && localCamPub?.track) {
-    cameraTracksByUser.set(local.identity, localCamPub.track);
+    updateTrackMap(
+      cameraTracksByUser,
+      cameraVideoElementsByUser,
+      local.identity,
+      localCamPub.track,
+    );
   } else {
-    cameraTracksByUser.delete(local.identity);
+    updateTrackMap(cameraTracksByUser, cameraVideoElementsByUser, local.identity, undefined);
   }
 
   const localScreenPub = local.getTrackPublication(Track.Source.ScreenShare);
@@ -210,9 +236,14 @@ function syncParticipantsFromRoom(room: Room): void {
     local.isScreenShareEnabled && localScreenPub?.track && !localScreenPub.isMuted,
   );
   if (localHasScreen && localScreenPub?.track) {
-    screenTracksByUser.set(local.identity, localScreenPub.track);
+    updateTrackMap(
+      screenTracksByUser,
+      screenVideoElementsByUser,
+      local.identity,
+      localScreenPub.track,
+    );
   } else {
-    screenTracksByUser.delete(local.identity);
+    updateTrackMap(screenTracksByUser, screenVideoElementsByUser, local.identity, undefined);
   }
 
   list.push({
@@ -230,19 +261,22 @@ function syncParticipantsFromRoom(room: Room): void {
     const camPub = remote.getTrackPublication(Track.Source.Camera);
     const hasCamera = Boolean(remote.isCameraEnabled && camPub?.track && !camPub.isMuted);
     if (hasCamera && camPub?.track) {
-      cameraTracksByUser.set(remote.identity, camPub.track);
+      updateTrackMap(cameraTracksByUser, cameraVideoElementsByUser, remote.identity, camPub.track);
     } else {
-      cameraTracksByUser.delete(remote.identity);
+      updateTrackMap(cameraTracksByUser, cameraVideoElementsByUser, remote.identity, undefined);
     }
 
     const screenPub = remote.getTrackPublication(Track.Source.ScreenShare);
-    const hasScreen = Boolean(
-      remote.isScreenShareEnabled && screenPub?.track && !screenPub.isMuted,
-    );
+    const hasScreen = Boolean(remote.isScreenShareEnabled && screenPub && !screenPub.isMuted);
     if (hasScreen && screenPub?.track) {
-      screenTracksByUser.set(remote.identity, screenPub.track);
+      updateTrackMap(
+        screenTracksByUser,
+        screenVideoElementsByUser,
+        remote.identity,
+        screenPub.track,
+      );
     } else {
-      screenTracksByUser.delete(remote.identity);
+      updateTrackMap(screenTracksByUser, screenVideoElementsByUser, remote.identity, undefined);
     }
 
     const screenAudioPub = remote.getTrackPublication(Track.Source.ScreenShareAudio);
@@ -252,7 +286,7 @@ function syncParticipantsFromRoom(room: Room): void {
       isMuted: !remote.isMicrophoneEnabled,
       isCameraOn: hasCamera,
       isScreenSharing: hasScreen,
-      hasScreenAudio: hasScreen && Boolean(screenAudioPub?.track && !screenAudioPub.isMuted),
+      hasScreenAudio: hasScreen && Boolean(screenAudioPub && !screenAudioPub.isMuted),
       isLocal: false,
     });
   }
@@ -269,36 +303,31 @@ function syncParticipantsFromRoom(room: Room): void {
     emitUpdateVoicePresence({ isCameraOn: localHasCamera, isScreenSharing: localHasScreen });
   }
 
+  const activeRemoteScreenIds = new Set(
+    list
+      .filter((participant) => !participant.isLocal && participant.isScreenSharing)
+      .map((participant) => participant.userId),
+  );
+  const viewedScreenIds = store.viewingScreenUserIds.filter((userId) =>
+    activeRemoteScreenIds.has(userId),
+  );
+  if (viewedScreenIds.length !== store.viewingScreenUserIds.length) {
+    store.setViewingScreenUserIds(viewedScreenIds);
+  }
+
   updateScreenFocus(list);
 }
 
-/**
- * Escolhe qual tela aparece em destaque. A tela dos outros vem antes da sua:
- * quem compartilha também quer ver o que os amigos estão mostrando.
- * - Se a tela em destaque parou, passa para a de outra pessoa (ou a sua, se só ela sobrou).
- * - Se alguém começou a compartilhar e você estava vendo a própria tela sem ter
- *   escolhido isso, o destaque vai para a tela nova.
- * - Uma tela escolhida na mão fica em destaque enquanto estiver no ar.
- */
+/** Mantém a prévia local em destaque, sem abrir transmissões remotas automaticamente. */
 function updateScreenFocus(list: VoiceParticipantInfo[]): void {
   const store = useAppStore.getState();
   const sharers = list.filter((p) => p.isScreenSharing);
-  const sharerIds = new Set(sharers.map((p) => p.userId));
-  const newcomers = sharers.filter((p) => !p.isLocal && !previousSharerIds.has(p.userId));
-  previousSharerIds = sharerIds;
-
   const focused = sharers.find((p) => p.userId === store.focusedScreenUserId);
-  const firstOther = sharers.find((p) => !p.isLocal);
+  if (focused) return;
 
-  if (!focused) {
-    const next = firstOther ?? sharers[0] ?? null;
-    if (next?.userId !== store.focusedScreenUserId) {
-      store.setFocusedScreenUserId(next?.userId ?? null);
-    }
-    return;
-  }
-  if (focused.isLocal && !store.screenFocusManual && newcomers.length > 0) {
-    store.setFocusedScreenUserId(newcomers[0]!.userId);
+  const localSharer = sharers.find((p) => p.isLocal);
+  if (localSharer?.userId !== store.focusedScreenUserId) {
+    store.setFocusedScreenUserId(localSharer?.userId ?? null);
   }
 }
 
@@ -373,25 +402,48 @@ export async function refreshAudioDevices(): Promise<void> {
 
 function attachTrackMap(
   trackMap: Map<string, LocalTrack | RemoteTrack>,
+  elementsByUser: Map<string, Set<HTMLVideoElement>>,
   userId: string,
   videoElement: HTMLVideoElement,
 ): () => void {
+  const elements = elementsByUser.get(userId) ?? new Set<HTMLVideoElement>();
+  elements.add(videoElement);
+  elementsByUser.set(userId, elements);
+
   const track = trackMap.get(userId);
-  if (!track) return () => {};
-  track.attach(videoElement);
+  track?.attach(videoElement);
   return () => {
-    track.detach(videoElement);
+    trackMap.get(userId)?.detach(videoElement);
+    elements.delete(videoElement);
+    if (elements.size === 0) elementsByUser.delete(userId);
   };
 }
 
 /** Conecta o vídeo de câmera de um participante a um elemento <video> do React. */
 export function attachCameraTrack(userId: string, videoElement: HTMLVideoElement): () => void {
-  return attachTrackMap(cameraTracksByUser, userId, videoElement);
+  return attachTrackMap(cameraTracksByUser, cameraVideoElementsByUser, userId, videoElement);
 }
 
 /** Conecta a transmissão de tela de um participante a um elemento <video> do React. */
 export function attachScreenTrack(userId: string, videoElement: HTMLVideoElement): () => void {
-  return attachTrackMap(screenTracksByUser, userId, videoElement);
+  return attachTrackMap(screenTracksByUser, screenVideoElementsByUser, userId, videoElement);
+}
+
+/** Inscreve ou cancela a inscrição nos vídeos e áudios de tela remotos selecionados. */
+export function setScreenSubscriptions(userIds: string[]): void {
+  const room = activeRoom;
+  const localIdentity = room?.localParticipant.identity;
+  const desiredIds = [...new Set(userIds.filter((userId) => userId !== localIdentity))];
+  useAppStore.getState().setViewingScreenUserIds(desiredIds);
+
+  if (!room) return;
+
+  const desiredSet = new Set(desiredIds);
+  for (const participant of room.remoteParticipants.values()) {
+    const shouldSubscribe = desiredSet.has(participant.identity);
+    participant.getTrackPublication(Track.Source.ScreenShare)?.setSubscribed(shouldSubscribe);
+    participant.getTrackPublication(Track.Source.ScreenShareAudio)?.setSubscribed(shouldSubscribe);
+  }
 }
 
 function stopLocalAudioMonitorTrack(): void {
@@ -452,7 +504,6 @@ async function cleanupRoom(errorMessage: string | null): Promise<void> {
   stopLocalMicrophoneMonitor();
   mutedBeforeDeafen = false;
   pttHeld = false;
-  previousSharerIds = new Set();
   removeAllAudioElements();
   clearAllVideoTracks();
   emitLeaveVoicePresence();
@@ -570,7 +621,7 @@ async function connectToVoice(target: VoiceTarget, isRejoin: boolean): Promise<v
     audioOutput: selectedAudioOutputId ? { deviceId: selectedAudioOutputId } : undefined,
     publishDefaults: {
       audioPreset:
-        settings.audioQuality === 'music' ? AudioPresets.musicHighQuality : AudioPresets.speech,
+        settings.audioQuality === 'music' ? AudioPresets.musicHighQuality : AudioPresets.music,
       dtx: settings.audioQuality !== 'music',
       red: true,
     },
@@ -592,6 +643,16 @@ async function connectToVoice(target: VoiceTarget, isRejoin: boolean): Promise<v
   });
   room.on(RoomEvent.TrackMuted, sync);
   room.on(RoomEvent.TrackUnmuted, sync);
+  room.on(RoomEvent.TrackPublished, (publication, participant) => {
+    const isScreenTrack =
+      publication.source === Track.Source.ScreenShare ||
+      publication.source === Track.Source.ScreenShareAudio;
+    const shouldSubscribe =
+      !isScreenTrack || useAppStore.getState().viewingScreenUserIds.includes(participant.identity);
+    publication.setSubscribed(shouldSubscribe);
+    sync();
+  });
+  room.on(RoomEvent.TrackUnpublished, sync);
   room.on(RoomEvent.LocalTrackPublished, sync);
   room.on(RoomEvent.LocalTrackUnpublished, sync);
   room.on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
@@ -648,7 +709,7 @@ async function connectToVoice(target: VoiceTarget, isRejoin: boolean): Promise<v
   });
 
   try {
-    await room.connect(tokenPayload.url, tokenPayload.token);
+    await room.connect(tokenPayload.url, tokenPayload.token, { autoSubscribe: false });
     await room.startAudio();
   } catch {
     if (activeRoom === room) activeRoom = null;
