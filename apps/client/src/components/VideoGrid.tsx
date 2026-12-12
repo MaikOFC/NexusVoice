@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { VoicePresenceUser } from '@nexusvoice/shared';
 import {
   HandHelping,
@@ -86,7 +86,9 @@ function ScreenStage({
 }: ScreenStageProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const screenVideoRef = useRef<HTMLVideoElement | null>(null);
+  const controlsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [controlsVisible, setControlsVisible] = useState(true);
   const [fullscreenError, setFullscreenError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -102,6 +104,36 @@ function ScreenStage({
     document.addEventListener('fullscreenchange', updateFullscreen);
     return () => document.removeEventListener('fullscreenchange', updateFullscreen);
   }, []);
+
+  const scheduleControlsHide = useCallback(() => {
+    if (controlsTimerRef.current) clearTimeout(controlsTimerRef.current);
+    if (document.fullscreenElement !== stageRef.current) return;
+    controlsTimerRef.current = setTimeout(() => {
+      setControlsVisible(false);
+      controlsTimerRef.current = null;
+    }, 3200);
+  }, []);
+
+  const revealControls = useCallback(() => {
+    setControlsVisible(true);
+    scheduleControlsHide();
+  }, [scheduleControlsHide]);
+
+  useEffect(() => {
+    if (!isFullscreen) {
+      if (controlsTimerRef.current) clearTimeout(controlsTimerRef.current);
+      controlsTimerRef.current = null;
+      setControlsVisible(true);
+      return;
+    }
+
+    setControlsVisible(true);
+    scheduleControlsHide();
+    return () => {
+      if (controlsTimerRef.current) clearTimeout(controlsTimerRef.current);
+      controlsTimerRef.current = null;
+    };
+  }, [isFullscreen, scheduleControlsHide]);
 
   async function toggleFullscreen() {
     const stage = stageRef.current;
@@ -125,13 +157,25 @@ function ScreenStage({
     <div
       ref={stageRef}
       data-screen-stage={sharer.userId}
+      onPointerMove={revealControls}
+      onPointerDown={revealControls}
       className={
         isFullscreen
-          ? 'flex h-screen w-screen flex-col overflow-hidden bg-ink-950'
+          ? 'relative flex h-screen w-screen flex-col overflow-hidden bg-ink-950'
           : 'overflow-hidden rounded-2xl border border-line-strong bg-ink-900 shadow-[0_0_0_1px_rgb(143_125_255/0.12),0_14px_40px_rgb(0_0_0/0.45)]'
       }
     >
-      <div className="space-y-2 border-b border-line bg-ink-850 px-3 py-2.5 text-xs">
+      <div
+        className={
+          isFullscreen
+            ? `absolute inset-x-0 bottom-0 z-10 space-y-2 border-t border-white/10 bg-ink-950/55 px-4 py-3 text-xs shadow-[0_-8px_32px_rgb(0_0_0/0.28)] backdrop-blur-md transition-all duration-300 ${
+                controlsVisible
+                  ? 'translate-y-0 opacity-100'
+                  : 'pointer-events-none translate-y-2 opacity-0'
+              }`
+            : 'space-y-2 border-b border-line bg-ink-850 px-3 py-2.5 text-xs'
+        }
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           {tabs ?? (
             <div className="flex items-center gap-2">
@@ -215,10 +259,12 @@ function ScreenStage({
               : `${videoHeight} w-full object-contain`
           }
         />
-        <span className="pointer-events-none absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-ink-950/65 px-2.5 py-1 text-xs font-semibold text-fg backdrop-blur-md">
-          <span className="h-[7px] w-[7px] rounded-full bg-live shadow-[0_0_0_3px_rgb(61_220_151/0.18)]" />
-          {screenTitle(sharer)}
-        </span>
+        {!isFullscreen && (
+          <span className="pointer-events-none absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-ink-950/65 px-2.5 py-1 text-xs font-semibold text-fg backdrop-blur-md">
+            <span className="h-[7px] w-[7px] rounded-full bg-live shadow-[0_0_0_3px_rgb(61_220_151/0.18)]" />
+            {screenTitle(sharer)}
+          </span>
+        )}
       </div>
     </div>
   );
