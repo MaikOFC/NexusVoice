@@ -438,11 +438,30 @@ export function setScreenSubscriptions(userIds: string[]): void {
 
   if (!room) return;
 
-  const desiredSet = new Set(desiredIds);
   for (const participant of room.remoteParticipants.values()) {
-    const shouldSubscribe = desiredSet.has(participant.identity);
-    participant.getTrackPublication(Track.Source.ScreenShare)?.setSubscribed(shouldSubscribe);
-    participant.getTrackPublication(Track.Source.ScreenShareAudio)?.setSubscribed(shouldSubscribe);
+    setRemoteTrackSubscriptions(participant);
+  }
+}
+
+function setRemoteTrackSubscriptions(participant: RemoteParticipant): void {
+  const viewingScreenUserIds = useAppStore.getState().viewingScreenUserIds;
+  const screenSources = new Set([Track.Source.ScreenShare, Track.Source.ScreenShareAudio]);
+  const sources = [
+    Track.Source.Microphone,
+    Track.Source.Camera,
+    Track.Source.ScreenShare,
+    Track.Source.ScreenShareAudio,
+  ];
+
+  for (const source of sources) {
+    const publication = participant.getTrackPublication(source);
+    if (!publication) continue;
+
+    const shouldSubscribe =
+      !screenSources.has(source) || viewingScreenUserIds.includes(participant.identity);
+    if (publication.isDesired !== shouldSubscribe) {
+      publication.setSubscribed(shouldSubscribe);
+    }
   }
 }
 
@@ -621,7 +640,11 @@ async function connectToVoice(target: VoiceTarget, isRejoin: boolean): Promise<v
     audioOutput: selectedAudioOutputId ? { deviceId: selectedAudioOutputId } : undefined,
     publishDefaults: {
       audioPreset:
-        settings.audioQuality === 'music' ? AudioPresets.musicHighQuality : AudioPresets.speech,
+        settings.audioQuality === 'economy'
+          ? AudioPresets.telephone
+          : settings.audioQuality === 'music'
+            ? AudioPresets.musicHighQuality
+            : AudioPresets.speech,
       dtx: settings.audioQuality !== 'music',
       red: true,
     },
@@ -631,9 +654,10 @@ async function connectToVoice(target: VoiceTarget, isRejoin: boolean): Promise<v
   const sync = (): void => {
     if (activeRoom === room) syncParticipantsFromRoom(room);
   };
-  room.on(RoomEvent.ParticipantConnected, () => {
+  room.on(RoomEvent.ParticipantConnected, (participant) => {
     if (activeRoom !== room) return;
     playSound('userJoin');
+    setRemoteTrackSubscriptions(participant);
     sync();
   });
   room.on(RoomEvent.ParticipantDisconnected, () => {
@@ -649,7 +673,9 @@ async function connectToVoice(target: VoiceTarget, isRejoin: boolean): Promise<v
       publication.source === Track.Source.ScreenShareAudio;
     const shouldSubscribe =
       !isScreenTrack || useAppStore.getState().viewingScreenUserIds.includes(participant.identity);
-    publication.setSubscribed(shouldSubscribe);
+    if (publication.isDesired !== shouldSubscribe) {
+      publication.setSubscribed(shouldSubscribe);
+    }
     sync();
   });
   room.on(RoomEvent.TrackUnpublished, sync);
@@ -710,6 +736,9 @@ async function connectToVoice(target: VoiceTarget, isRejoin: boolean): Promise<v
 
   try {
     await room.connect(tokenPayload.url, tokenPayload.token, { autoSubscribe: false });
+    for (const participant of room.remoteParticipants.values()) {
+      setRemoteTrackSubscriptions(participant);
+    }
     await room.startAudio();
   } catch {
     if (activeRoom === room) activeRoom = null;

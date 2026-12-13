@@ -9,7 +9,7 @@ Windows como app de desktop (Tauri) e também no navegador.
 - Voz e vídeo: LiveKit
 - App de desktop: Tauri 2 (`apps/client/src-tauri`)
 
-## Versão mais atualizada 0.7.5 ###
+## Versão mais atualizada 0.8.0 ###
 
 ```powershell
 npm install

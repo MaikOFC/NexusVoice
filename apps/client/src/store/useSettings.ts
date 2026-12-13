@@ -11,7 +11,7 @@ export interface HotkeyBinding {
 
 export type NoiseSuppressionMode = 'off' | 'browser' | 'rnnoise' | 'deepfilternet';
 export type VoiceMode = 'voice' | 'ptt';
-export type AudioQuality = 'voice' | 'music';
+export type AudioQuality = 'economy' | 'voice' | 'music';
 export type NotificationMode = 'mentions' | 'all' | 'off';
 export type ChatFont = 'inter' | 'system' | 'arial' | 'georgia';
 

@@ -314,15 +314,20 @@ export function VoiceSettings() {
           onChange={(v) => settings.update({ audioQuality: v })}
           options={[
             {
+              value: 'economy',
+              label: 'Economia',
+              description: 'Voz em 12 kbps para conexões limitadas; reduz a fidelidade do áudio.',
+            },
+            {
               value: 'voice',
               label: 'Voz',
-              description: 'Mais clareza para conversa, com uso moderado de internet.',
+              description: 'Equilíbrio entre clareza para conversa e uso de internet (24 kbps).',
             },
             {
               value: 'music',
               label: 'Música',
               description:
-                'Qualidade máxima (96 kbps) e sem cortes automáticos. Gasta mais internet.',
+                'Qualidade máxima (96 kbps) e sem cortes automáticos; gasta mais internet.',
             },
           ]}
         />
