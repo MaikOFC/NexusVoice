@@ -621,7 +621,7 @@ async function connectToVoice(target: VoiceTarget, isRejoin: boolean): Promise<v
     audioOutput: selectedAudioOutputId ? { deviceId: selectedAudioOutputId } : undefined,
     publishDefaults: {
       audioPreset:
-        settings.audioQuality === 'music' ? AudioPresets.musicHighQuality : AudioPresets.music,
+        settings.audioQuality === 'music' ? AudioPresets.musicHighQuality : AudioPresets.speech,
       dtx: settings.audioQuality !== 'music',
       red: true,
     },
