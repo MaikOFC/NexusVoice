@@ -1,6 +1,6 @@
 {
   "$schema": "../../../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "NexusVoice",
+  "productName": "Nexus",
   "version": "../package.json",
   "identifier": "com.nexusvoice.app",
   "build": {
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "NexusVoice",
+        "title": "Nexus",
         "width": 1120,
         "height": 740,
         "minWidth": 820,
@@ -50,7 +50,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDZEMEJFNEYzMTk1QTBGMDcKUldRSEQxb1o4K1FMYlJXYncrR1c5R1czZXFaVUdyWS9kSnN2cVRQRjE5NEhZM0pvdnhuRWVyZEkK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEJCMDVCODZBOUUzOUI2NzMKUldSenRqbWVhcmdGdTh6WmF0UlVrL09zcVZFNWJWVUhNTGxVbEdsbmgvMVp4cExWK3Y4TWpwQm0K",
       "endpoints": ["https://github.com/MaikOFC/NexusVoice/releases/latest/download/latest.json"],
       "windows": {
         "installMode": "passive"

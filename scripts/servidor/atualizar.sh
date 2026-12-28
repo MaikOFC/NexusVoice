@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Baixa a versão nova do NexusVoice do GitHub e reinstala no servidor,
+# Baixa a versão nova do Nexus do GitHub e reinstala no servidor,
 # mantendo o banco, os arquivos enviados e as chaves.
 #
 # Uso, dentro do servidor:

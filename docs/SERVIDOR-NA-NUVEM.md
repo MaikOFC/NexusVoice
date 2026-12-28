@@ -1,7 +1,7 @@
 # Servidor grátis na nuvem (Oracle)
 
 Com o servidor na nuvem, ninguém precisa deixar o PC ligado nem usar uma VPN
-privada para se conectar. A máquina grátis da Oracle roda o mesmo NexusVoice
+privada para se conectar. A máquina grátis da Oracle roda o mesmo Nexus
 de sempre, com o LiveKit, então não tem limite de minutos nem de pessoas por
 canal de voz.
 
@@ -138,7 +138,7 @@ ssh -i D:\NexusVoice-servidor\chave.key ubuntu@IP_DA_ORACLE
 
 Na primeira vez ele pergunta se confia na máquina: digite `yes`.
 
-## 6. Instalar o NexusVoice
+## 6. Instalar o Nexus
 
 Já dentro da máquina, rode os dois comandos, trocando o domínio pelo seu:
 
@@ -167,7 +167,7 @@ o motivo. Corrija e rode o mesmo comando de novo; ele continua de onde dá.
 ## 7. Testar sozinho
 
 1. No PC, abra `https://seugrupo.duckdns.org` no navegador. Tem que aparecer
-   a tela de login do NexusVoice com o cadeado do HTTPS.
+   a tela de login do Nexus com o cadeado do HTTPS.
 2. Instale o app 0.3.0 ou mais novo (veja o passo 9) e, na tela de login,
    clique em **Trocar** ao lado de "Servidor", digite `seugrupo.duckdns.org`
    e clique em **Testar**. Tem que aparecer "Servidor encontrado!".
@@ -228,7 +228,7 @@ Ninguém precisa de uma VPN privada para entrar.
 
 Uma mensagem pronta para mandar no grupo:
 
-> Agora o NexusVoice fica ligado direto. Baixa o app aqui:
+> Agora o Nexus fica ligado direto. Baixa o app aqui:
 > https://github.com/MaikOFC/NexusVoice/releases/latest (o arquivo
 > x64-setup.exe). Na tela de login, clica em Trocar e coloca
 > seugrupo.duckdns.org. Cria tua conta e entra com o código CÓDIGO.

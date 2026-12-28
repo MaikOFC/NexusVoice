@@ -32,7 +32,7 @@ finally {
 }
 
 $bundleDirectory = Join-Path $repoRoot 'apps/client/src-tauri/target/release/bundle/nsis'
-$assetName = "NexusVoice_${version}_x64-setup.exe"
+$assetName = "Nexus_${version}_x64-setup.exe"
 $assetPath = Join-Path $bundleDirectory $assetName
 $signaturePath = "$assetPath.sig"
 
@@ -51,7 +51,7 @@ if ([string]::IsNullOrWhiteSpace($signature)) {
 $tag = "v$version"
 $manifest = @{
   version = $version
-  notes = "NexusVoice $version"
+  notes = "Nexus $version"
   pub_date = (Get-Date).ToUniversalTime().ToString(
     'yyyy-MM-ddTHH:mm:ssZ',
     [Globalization.CultureInfo]::InvariantCulture

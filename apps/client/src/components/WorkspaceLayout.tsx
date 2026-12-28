@@ -161,7 +161,7 @@ export function WorkspaceLayout() {
               <div className="truncate text-sm font-bold text-fg">
                 {directMessagesOpen
                   ? 'Mensagens diretas'
-                  : (activeChannel?.name ?? activeServer?.name ?? 'NexusVoice')}
+                  : (activeChannel?.name ?? activeServer?.name ?? 'Nexus')}
               </div>
               <div className="truncate text-[11px] text-fg-muted">
                 {directMessagesOpen
@@ -256,7 +256,7 @@ export function WorkspaceLayout() {
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Navegação do NexusVoice"
+            aria-label="Navegação do Nexus"
             className={`relative flex h-full ${
               !directMessagesOpen && activeServer ? 'w-[min(100vw,360px)]' : 'w-20'
             } gap-2 bg-ink-950 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-[calc(env(safe-area-inset-bottom)+0.5rem)] shadow-pop`}

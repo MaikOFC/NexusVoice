@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 #
-# Instala (ou atualiza) o NexusVoice num servidor Linux com Ubuntu, como a
+# Instala (ou atualiza) o Nexus num servidor Linux com Ubuntu, como a
 # máquina grátis da Oracle Cloud. No fim fica tudo rodando e subindo sozinho
 # junto com a máquina:
 #   - Node.js 24 e as dependências do projeto
-#   - o servidor do NexusVoice e a versão web do app
+#   - o servidor do Nexus e a versão web do app
 #   - o LiveKit (voz, câmera e tela)
 #   - o Caddy, que cuida do HTTPS com certificado grátis do Let's Encrypt
 #   - as portas liberadas no firewall da própria máquina
@@ -237,7 +237,7 @@ npm run build --workspace=@nexusvoice/client
 passo "Criando os serviços que sobem junto com a máquina"
 cat >/etc/systemd/system/nexusvoice-livekit.service <<EOF
 [Unit]
-Description=NexusVoice - LiveKit (voz e video)
+Description=Nexus - LiveKit (voz e video)
 After=network-online.target
 Wants=network-online.target
 
@@ -256,7 +256,7 @@ EOF
 
 cat >/etc/systemd/system/nexusvoice.service <<EOF
 [Unit]
-Description=NexusVoice - servidor
+Description=Nexus - servidor
 After=network-online.target nexusvoice-livekit.service
 Wants=network-online.target
 
@@ -287,7 +287,7 @@ if [[ -f /etc/caddy/Caddyfile ]] && ! grep -q 'NexusVoice' /etc/caddy/Caddyfile;
   cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.antes-do-nexusvoice
 fi
 cat >/etc/caddy/Caddyfile <<EOF
-# NexusVoice: gerado por scripts/servidor/instalar.sh
+# Nexus: gerado por scripts/servidor/instalar.sh
 $DOMINIO {
 	# Voz e vídeo: o app conecta em wss://$DOMINIO/livekit
 	handle_path /livekit/* {
@@ -384,7 +384,7 @@ fi
 cat <<EOF
 
 ==============================================================
-  NexusVoice instalado
+  Nexus instalado
   Endereço para colocar no app:  $DOMINIO
   Pelo navegador:                https://$DOMINIO
 

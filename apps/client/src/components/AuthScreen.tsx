@@ -84,7 +84,7 @@ export function AuthScreen() {
         <div className="mb-4 flex items-center gap-3.5">
           <Logo size={42} />
           <div>
-            <h1 className="text-2xl font-bold tracking-[-0.02em] text-fg">NexusVoice</h1>
+            <h1 className="text-2xl font-bold tracking-[-0.02em] text-fg">Nexus</h1>
             <p className="text-sm text-fg-muted">
               {mode === 'login' ? 'Entre na sua conta.' : 'Crie sua conta neste servidor.'}
             </p>
@@ -268,7 +268,7 @@ export function AuthScreen() {
         {!isDesktop && (
           <p className="mt-4 text-center text-[11px] leading-relaxed text-fg-faint">
             Pelo navegador, microfone e câmera só funcionam em localhost ou HTTPS. Para usar pela
-            rede, prefira o app do NexusVoice.
+            rede, prefira o app do Nexus.
           </p>
         )}
       </div>

@@ -39,7 +39,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryStat
               onClick={() => window.location.reload()}
               className="mt-5 cursor-pointer rounded-[10px] bg-brand px-4 py-2 text-xs font-semibold text-white shadow-brand transition duration-150 ease-out hover:brightness-110 active:scale-[0.98]"
             >
-              Recarregar NexusVoice
+              Recarregar Nexus
             </button>
           </div>
         </div>

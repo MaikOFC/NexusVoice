@@ -58,7 +58,7 @@ async function downloadAndInstallUpdate(manual: boolean): Promise<string | null>
     await relaunch();
     return update.version;
   } catch (error) {
-    console.error('Falha ao verificar ou instalar a atualização do NexusVoice:', error);
+    console.error('Falha ao verificar ou instalar a atualização do Nexus:', error);
     useAppStore.getState().setUpdateStatus(
       manual
         ? {

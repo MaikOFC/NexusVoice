@@ -142,7 +142,7 @@ export async function quitApp(): Promise<void> {
   if (isDesktop) await invoke('quit_app').catch(() => undefined);
 }
 
-/** Abre links fora do app (no navegador padrão), nunca dentro da janela do NexusVoice. */
+/** Abre links fora do app (no navegador padrão), nunca dentro da janela do Nexus. */
 export async function openExternal(url: string): Promise<void> {
   if (!/^https?:\/\//i.test(url)) return;
   if (isDesktop) {

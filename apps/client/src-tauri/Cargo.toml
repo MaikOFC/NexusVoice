@@ -1,8 +1,8 @@
 [package]
 name = "nexusvoice"
 version = "0.1.0"
-description = "NexusVoice - Comunicacao leve por texto, voz, camera e tela"
-authors = ["NexusVoice"]
+description = "Nexus - Comunicacao leve por texto, voz, camera e tela"
+authors = ["Nexus"]
 license = ""
 repository = ""
 edition = "2024"

@@ -37,15 +37,15 @@ fn show_main_window(app: &AppHandle) {
 }
 
 fn build_tray(app: &tauri::App) -> tauri::Result<()> {
-  let open = MenuItem::with_id(app, "open", "Abrir NexusVoice", true, None::<&str>)?;
+  let open = MenuItem::with_id(app, "open", "Abrir Nexus", true, None::<&str>)?;
   let mute = MenuItem::with_id(app, "toggle-mute", "Mutar ou desmutar", true, None::<&str>)?;
   let deafen = MenuItem::with_id(app, "toggle-deafen", "Ensurdecer ou voltar a ouvir", true, None::<&str>)?;
   let separator = PredefinedMenuItem::separator(app)?;
-  let quit = MenuItem::with_id(app, "quit", "Sair do NexusVoice", true, None::<&str>)?;
+  let quit = MenuItem::with_id(app, "quit", "Sair do Nexus", true, None::<&str>)?;
   let menu = Menu::with_items(app, &[&open, &mute, &deafen, &separator, &quit])?;
 
   let mut builder = TrayIconBuilder::with_id("main")
-    .tooltip("NexusVoice")
+    .tooltip("Nexus")
     .menu(&menu)
     .show_menu_on_left_click(false)
     .on_menu_event(|app, event| match event.id.as_ref() {

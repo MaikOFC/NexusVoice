@@ -927,7 +927,7 @@ function buildHealthResponse(): HealthResponse {
   return {
     ok: true,
     app: 'NexusVoice',
-    message: 'Servidor NexusVoice rodando!',
+    message: 'Servidor Nexus rodando!',
     timestamp: new Date().toISOString(),
     apiVersion: API_VERSION,
   };

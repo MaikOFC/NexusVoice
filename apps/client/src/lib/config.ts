@@ -1,5 +1,5 @@
 /**
- * Endereço do servidor NexusVoice. Fica salvo no aparelho e pode ser trocado na
+ * Endereço do servidor Nexus. Fica salvo no aparelho e pode ser trocado na
  * tela de login, assim o mesmo app serve para o PC de quem hospeda (localhost),
  * para um servidor na rede local e para o servidor na nuvem (um domínio com HTTPS).
  */

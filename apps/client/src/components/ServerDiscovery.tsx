@@ -67,7 +67,7 @@ export function ServerDiscovery({ onCreateServer, onClose, onJoined }: ServerDis
           <div className="mb-2 flex items-center gap-2 text-nexus-300">
             <Compass size={18} aria-hidden="true" />
             <span className="text-[11px] font-bold tracking-[0.08em] uppercase">
-              Comunidade NexusVoice
+              Comunidade Nexus
             </span>
           </div>
           <h1 className="text-xl font-bold tracking-[-0.01em] text-fg">Descubra servidores</h1>

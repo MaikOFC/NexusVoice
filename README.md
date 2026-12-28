@@ -1,4 +1,4 @@
-# NexusVoice
+# Nexus
 
 App de texto, voz, câmera e tela para um grupo de amigos, no estilo do Discord.
 Inclui mensagens privadas entre amigos, com envio de imagens e GIFs. Roda no
@@ -61,7 +61,7 @@ usa o MSVC e não precisa disso.
 Quem só quer usar o app não precisa de nada disso: basta o instalador.
 
 O app guarda login, configurações e cache numa pasta `dados` ao lado do
-`NexusVoice.exe`, então instalar em outro disco não enche o C:.
+`Nexus.exe`, então instalar em outro disco não enche o C:.
 
 ## Hospedar para os amigos
 

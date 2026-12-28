@@ -93,7 +93,7 @@ export function KeySettings() {
         hint={
           isDesktop
             ? 'No app, os atalhos funcionam mesmo com um jogo em foco. Vale tecla do teclado ou os botões laterais do mouse. Esc cancela a escolha.'
-            : 'No navegador, os atalhos só funcionam com a aba do NexusVoice em foco. No app de desktop eles funcionam em qualquer programa.'
+            : 'No navegador, os atalhos só funcionam com a aba do Nexus em foco. No app de desktop eles funcionam em qualquer programa.'
         }
       >
         <KeyBinder
@@ -190,7 +190,7 @@ export function GeneralSettings() {
 
   return (
     <div>
-      <Section title="Notificações" hint="Aparecem quando o NexusVoice não está em foco.">
+      <Section title="Notificações" hint="Aparecem quando o Nexus não está em foco.">
         <RadioGroup
           value={settings.notifications}
           onChange={(v) => settings.update({ notifications: v })}
@@ -202,7 +202,7 @@ export function GeneralSettings() {
         />
         <button
           type="button"
-          onClick={() => void showNotification('NexusVoice', 'As notificações estão funcionando!')}
+          onClick={() => void showNotification('Nexus', 'As notificações estão funcionando!')}
           className={secondaryButtonClass}
         >
           Mandar notificação de teste
@@ -415,8 +415,8 @@ export function AppSettings() {
   if (!isDesktop) {
     return (
       <p className="text-sm text-fg-muted">
-        Estas opções só existem no app de desktop do NexusVoice (ícone na bandeja, iniciar com o
-        Windows, detecção de jogos e atualizações).
+        Estas opções só existem no app de desktop do Nexus (ícone na bandeja, iniciar com o Windows,
+        detecção de jogos e atualizações).
       </p>
     );
   }

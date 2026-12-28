@@ -34,7 +34,7 @@ export function ServerRail({
       aria-label="Servidores"
       className="flex w-16 shrink-0 flex-col items-center gap-2.5 overflow-y-auto py-1"
     >
-      <div title="NexusVoice" className="shrink-0">
+      <div title="Nexus" className="shrink-0">
         <Logo size={40} />
       </div>
 

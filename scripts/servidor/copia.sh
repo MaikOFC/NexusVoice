@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Faz uma cópia completa dos dados do NexusVoice (banco e arquivos enviados)
+# Faz uma cópia completa dos dados do Nexus (banco e arquivos enviados)
 # num .tar.gz na pasta pessoal de quem rodou, para baixar no PC com o scp.
 # O servidor continua no ar enquanto a cópia é feita.
 #

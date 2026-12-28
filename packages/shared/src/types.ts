@@ -10,7 +10,7 @@ export interface HealthResponse {
   app: string;
   message: string;
   timestamp: string;
-  /** Versão da API. O cliente usa para saber se o endereço digitado é mesmo um servidor NexusVoice. */
+  /** Versão da API. O cliente usa para saber se o endereço digitado é mesmo um servidor Nexus. */
   apiVersion: number;
 }
 

@@ -67,20 +67,21 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<A
   }
 }
 
-/** Confere se o endereço é mesmo de um servidor NexusVoice. */
+/** Confere se o endereço é mesmo de um servidor Nexus. */
 export async function checkServer(baseUrl: string): Promise<ActionResult<HealthResponse>> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 6000);
   try {
     const response = await fetch(`${baseUrl}/api/health`, { signal: controller.signal });
     const json = (await response.json()) as HealthResponse;
+    // Keep the legacy protocol identifier so existing servers remain compatible.
     if (json.app !== 'NexusVoice') {
-      return { ok: false, error: 'Esse endereço não é de um servidor NexusVoice.' };
+      return { ok: false, error: 'Esse endereço não é de um servidor Nexus.' };
     }
     if ((json.apiVersion ?? 1) < 5) {
       return {
         ok: false,
-        error: 'O servidor está desatualizado. Peça para quem hospeda atualizar o NexusVoice.',
+        error: 'O servidor está desatualizado. Peça para quem hospeda atualizar o Nexus.',
       };
     }
     return { ok: true, data: json };
